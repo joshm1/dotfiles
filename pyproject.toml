@@ -7,7 +7,7 @@ requires-python = ">=3.9"
 dependencies = ["pyyaml>=6.0", "rich>=13.0.0", "click>=8.1.0", "jinja2>=3.1.0"]
 
 [dependency-groups]
-dev = ["ruff>=0.9", "pyright>=1.1", "pytest>=8.0"]
+dev = ["ruff>=0.9", "pyright>=1.1", "pytest>=9.0.3; python_version >= '3.10'"]
 
 [project.scripts]
 # Main entry point
