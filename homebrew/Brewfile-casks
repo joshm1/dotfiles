@@ -6,7 +6,6 @@ tap 'supabase/tap'
 tap 'withgraphite/tap'
 
 # Password Managers
-cask '1password'                # Password manager - https://1password.com
 cask '1password-cli'            # 1Password CLI for scripting & SSH agent - https://developer.1password.com/docs/cli
 
 # Productivity
@@ -57,10 +56,8 @@ cask 'tailscale-app'            # VPN & secure networks (bundles the tailscale C
 
 # Storage & Sync
 cask 'dropbox'                  # File sync & storage - https://www.dropbox.com
-cask 'google-drive'             # Google Drive sync - https://www.google.com/drive/
 
 # Browsers
-cask 'google-chrome'            # Web browser
 cask 'helium-browser'           # Floating browser window - https://helium.computer/
 cask 'vivaldi'                  # Feature-rich web browser - https://vivaldi.com
 # cask 'firefox'

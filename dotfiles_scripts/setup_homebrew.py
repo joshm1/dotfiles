@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -18,9 +20,29 @@ from dotfiles_scripts.setup_utils import (
     print_step,
     print_success,
     print_warning,
+    read_dotfiles_config,
     run_cmd,
 )
 from dotfiles_scripts.utils import utcnow
+
+DEFAULT_CASKS = "google-chrome 1password google-drive"
+
+
+def install_device_casks() -> bool:
+    """Install the configured casks on every pass, including after a config change."""
+    private = get_private_dotfiles()
+    base = private / "home/.config/dotfiles/.dotfiles-config" if private else None
+    value = read_dotfiles_config("PROVISION_CASKS", base=base)
+    casks = shlex.split(DEFAULT_CASKS if value is None else value, comments=True)
+    for cask in " ".join(casks).split():
+        listed = run_cmd(["brew", "list", "--cask", cask], check=False, capture=True)
+        if listed.returncode:
+            try:
+                run_cmd(["brew", "install", "--cask", cask])
+            except subprocess.CalledProcessError:
+                print_warning(f"Failed to install {cask}")
+                return False
+    return True
 
 
 def is_homebrew_installed() -> bool:
@@ -32,19 +54,18 @@ def install_homebrew() -> bool:
     """Install Homebrew."""
     print_step("Installing Homebrew...")
 
-    install_script = "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"
-
     try:
-        # Download and run the installer
         subprocess.run(
-            f"curl -fsSL {install_script} | /bin/bash",
-            shell=True,
+            ["/bin/bash", str(DOTFILES_REPO / "bootstrap.sh"), "--homebrew-only"],
             check=True,
         )
 
         # Add to zprofile
         zprofile = Path.home() / ".zprofile"
-        brew_init = 'eval "$(/opt/homebrew/bin/brew shellenv)"'
+        brew_dir = Path("/opt/homebrew/bin")
+        if not (brew_dir / "brew").is_file():
+            brew_dir = Path("/usr/local/bin")
+        brew_init = f'eval "$({brew_dir}/brew shellenv)"'
 
         if zprofile.exists():
             content = zprofile.read_text()
@@ -55,11 +76,7 @@ def install_homebrew() -> bool:
         else:
             zprofile.write_text(f"# Set PATH, MANPATH, etc., for Homebrew.\n{brew_init}\n")
 
-        # Initialize for current session
-        subprocess.run(
-            ["/opt/homebrew/bin/brew", "shellenv"],
-            capture_output=True,
-        )
+        os.environ["PATH"] = os.pathsep.join((str(brew_dir), os.environ.get("PATH", "")))
 
         print_success("Homebrew installed")
         return True
@@ -147,6 +164,8 @@ def main() -> int:
     else:
         print_success("Homebrew already installed")
 
+    if not install_device_casks():
+        return 1
     run_brew_bundle()
 
     print_success("Homebrew setup complete!")

@@ -490,7 +490,7 @@ DEFAULT_SSH_IDENTITY_BACKEND = "disk-keys"
 _CONFIG_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")
 
 
-def read_dotfiles_config(key: str) -> str | None:
+def read_dotfiles_config(key: str, *, base: Path | None = None) -> str | None:
     """Resolve a setting from the hierarchical ``~/.config/dotfiles/.dotfiles-config*`` files.
 
     Mirrors the shell ``_source_hierarchy`` in ``home/.zshrc`` (lines 6-14):
@@ -499,7 +499,8 @@ def read_dotfiles_config(key: str) -> str | None:
     earlier ones. Returns the last value seen for ``key`` across the chain,
     or ``None`` if absent.
     """
-    base = Path.home() / ".config" / "dotfiles" / ".dotfiles-config"
+    if base is None:
+        base = Path.home() / ".config" / "dotfiles" / ".dotfiles-config"
     device_id = _read_device_id()
 
     candidates: list[Path] = [base]

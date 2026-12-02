@@ -13,12 +13,14 @@ from pathlib import Path
 from typing import cast
 
 from dotfiles_scripts.setup_utils import (
+    is_mac,
     print_header,
     print_step,
     print_success,
     print_warning,
 )
 
+_CLAUDE_INSTALLER = "https://claude.ai/install.sh"
 _GIT_AI_INSTALL = "https://usegitai.com/install.sh"
 _DCG_BIN = Path.home() / ".local" / "bin" / "dcg"
 _DCG_INSTALLER = (
@@ -91,6 +93,21 @@ def setup_git_ai() -> bool:
         print_warning(f"git-ai install failed: {e}")
         print(f"  Manual install: curl -fsSL {_GIT_AI_INSTALL} | bash")
         return False
+
+
+def setup_claude() -> bool:
+    if shutil.which("claude"):
+        print_success("Claude Code already installed")
+        return True
+
+    print_step("Installing Claude Code...")
+    try:
+        with urllib.request.urlopen(_CLAUDE_INSTALLER) as response:
+            subprocess.run(["/bin/bash"], input=response.read(), check=True)
+    except (OSError, subprocess.CalledProcessError) as e:
+        print_warning(f"Claude Code install failed: {e}")
+        return False
+    return True
 
 
 def setup_dcg() -> bool:
@@ -223,7 +240,7 @@ def setup_claude_plugins() -> bool:
 
 def main() -> int:
     print_header("Setting up Claude Code companion tools")
-    ok = True
+    ok = setup_claude() if is_mac() else True
     ok = setup_git_ai() and ok
     ok = setup_dcg() and ok
     ok = setup_claude_plugins() and ok

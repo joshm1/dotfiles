@@ -138,6 +138,11 @@ def main() -> int:
         print_step(f"Trusting {dotfiles} for mise config...")
         run_cmd([mise_path, "trust", str(dotfiles)], check=False)
 
+        project_config = dotfiles.resolve().parent / "mise.toml"
+        if project_config.is_file():
+            print_step(f"Trusting {project_config}...")
+            run_cmd([mise_path, "trust", str(project_config)], check=False)
+
     # Install tools from dotfiles and global config
     for cwd in [dotfiles, Path.home()]:
         if cwd.exists():

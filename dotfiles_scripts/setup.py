@@ -113,6 +113,9 @@ def cli() -> int:
             print_error(f"Failed: {name}")
             return 1
 
+    # Resolve the private tree before any phase reads device options.
+    ensure_private_dotfiles_symlink()
+
     # Phase 2: Device ID (needed for device-specific Homebrew casks)
     run_setup_module("setup_device_id")
 
@@ -127,24 +130,19 @@ def cli() -> int:
     # Phase 5: Neovim nightly (install early as a core editor)
     run_setup_module("setup_neovim")
 
-    # Phase 6: mise (version manager)
-    run_setup_module("setup_mise")
-
-    # Phase 7: Shell setup
+    # Shell setup
     run_setup_module("setup_zsh")
 
-    # Phase 8: Neovim config
+    # Neovim config
     run_setup_module("setup_vim")
 
-    # Phase 9: Symlink home files
+    # Symlink home files
     symlink_home_files()
 
-    # Phase 10: fzf
+    # fzf
     run_setup_module("setup_fzf")
 
-    # Phase 11: Cloud-synced setup. Try to (re)point ~/.dotfiles-private at a
-    # mounted cloud provider; once that resolves, run the dependent steps.
-    ensure_private_dotfiles_symlink()
+    # Private configuration and cloud-synced state.
     if get_private_dotfiles() is not None:
         run_setup_module("setup_dropbox")
         run_setup_module("setup_zsh_history")
@@ -159,14 +157,17 @@ def cli() -> int:
             "setup-zsh-history, and setup-ssh-identity"
         )
 
-    # Phase 12: Private per-device setup hooks. Generic extension point —
+    # mise reads its global tool list and the project config through the new links.
+    run_setup_module("setup_mise")
+
+    # Private per-device setup hooks. Generic extension point —
     # runs every executable in ~/.dotfiles-private/setup-hooks/ (e.g. the
     # cubic CLI installer, gated to mutiny machines). No-op if the private
     # tree or the hooks dir is absent. Runs after symlinks + homebrew so
     # hooks can rely on ~/.config/dotfiles/* and system tools being present.
     run_setup_module("setup_private_hook")
 
-    # Phase 13: Private dotfiles repo (GitHub + GDrive-runtime hybrid). Prompts
+    # Private dotfiles repo (GitHub + GDrive-runtime hybrid). Prompts
     # for the one-time per-machine config when interactive; skips gracefully
     # when unconfigured, non-interactive, or gh isn't authenticated. Called
     # directly rather than via run_setup_module because its main() is a click
@@ -178,7 +179,7 @@ def cli() -> int:
     except Exception as e:
         print_error(f"Failed to run setup_private_repo: {e}")
 
-    # Phase 14: launchd agents (e.g. hourly detach-cloud-cache)
+    # launchd agents (e.g. hourly detach-cloud-cache)
     run_setup_module("setup_launchd")
 
     # Runs after setup_homebrew so codex is available for the security audit
