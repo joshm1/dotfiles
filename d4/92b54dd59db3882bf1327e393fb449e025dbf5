@@ -1,0 +1,21 @@
+pyproject.toml
+  s_3738b53dc9770b::t_67d56f366289ff 10
+uv.lock
+  s_3738b53dc9770b::t_02bd8252209c02 63,78,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "d492b54dd59db3882bf1327e393fb449e025dbf5",
+  "prompts": {},
+  "sessions": {
+    "s_3738b53dc9770b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23718-147b-7770-97de-20d7344b4973",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
