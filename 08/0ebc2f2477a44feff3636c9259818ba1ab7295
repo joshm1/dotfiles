@@ -1,0 +1,59 @@
+README.md
+  s_3738b53dc9770b::t_9244a583cc5db3 5-6,12-21,25,39-40,44-45,53
+  s_3738b53dc9770b::t_618f0625e73c13 9,41,46
+dotfiles_scripts/setup_utils.py
+  s_3738b53dc9770b::t_f463edade44875 493,502-503
+tests/test_bootstrap.py
+  s_3738b53dc9770b::t_e0c0d55c53c721 1-36,38-52,55-57,59-68,71-78,80-81,83-100
+  s_3738b53dc9770b::t_618f0625e73c13 37,58,69-70,79,82
+  s_3738b53dc9770b::t_e34258149d8e83 53-54
+dotfiles_scripts/setup_homebrew.py
+  s_3738b53dc9770b::t_ccdbb6082e6dbd 6,59,68,79
+  s_3738b53dc9770b::t_f463edade44875 7,23,28-46,167-168
+  s_3738b53dc9770b::t_e3ff1f873dc9a0 65-67
+dotfiles_scripts/setup.py
+  s_3738b53dc9770b::t_8c3736b2007b4b 133,136,139,142,145,160-163,170,182
+  s_3738b53dc9770b::t_ccdbb6082e6dbd 116-118
+bootstrap.sh
+  s_3738b53dc9770b::t_b7884683949e9f 23,77
+  s_3738b53dc9770b::t_618f0625e73c13 58,61,63-65,106-107
+  s_3738b53dc9770b::t_17ad39b981c0bd 2-3,5-6,9-12,31-45,47-50,53-54,56-57,60,62,66-67,69,78-82,84-86,95-97,99,103,105,108-110,114-118,120-122
+  s_3738b53dc9770b::t_ccdbb6082e6dbd 14,16-17,20-22,26-28,72-73,75
+  s_3738b53dc9770b::t_e34258149d8e83 68
+  s_3738b53dc9770b::t_8c3736b2007b4b 125
+  s_3738b53dc9770b::t_5953aa324cfbfe 51,83,89-94,98,101,112,123
+  s_3738b53dc9770b::t_c5688a8a6abf4e 124
+  s_3738b53dc9770b::t_b46b93266b3b5c 126
+dotfiles_scripts/setup_coding_tools.py
+  s_3738b53dc9770b::t_f463edade44875 16,23,98-112,243
+setup
+  s_3738b53dc9770b::t_ccdbb6082e6dbd 14-20
+  s_3738b53dc9770b::t_f463edade44875 39-41
+dotfiles_scripts/setup_mise.py
+  s_3738b53dc9770b::t_138d2135924745 141-144
+  s_6f5b3b5bd94e02::t_07eb8a92a1c5a4 145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "080ebc2f2477a44feff3636c9259818ba1ab7295",
+  "prompts": {},
+  "sessions": {
+    "s_3738b53dc9770b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23718-147b-7770-97de-20d7344b4973",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    },
+    "s_6f5b3b5bd94e02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2371a-2baa-7893-b9eb-64c1f5f48d28",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
