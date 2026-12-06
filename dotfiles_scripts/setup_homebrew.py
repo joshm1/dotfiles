@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -28,13 +29,33 @@ from dotfiles_scripts.utils import utcnow
 DEFAULT_CASKS = "google-chrome 1password google-drive"
 
 
-def install_device_casks() -> bool:
-    """Install the configured casks on every pass, including after a config change."""
+_CASK_LINE = re.compile(r"""^\s*cask\s+['"]([^'"]+)['"]""")
+
+
+def provisioned_casks() -> list[str]:
+    """Casks from the device's ``PROVISION_CASKS`` setting (or the defaults)."""
     private = get_private_dotfiles()
     base = private / "home/.config/dotfiles/.dotfiles-config" if private else None
     value = read_dotfiles_config("PROVISION_CASKS", base=base)
-    casks = shlex.split(DEFAULT_CASKS if value is None else value, comments=True)
-    for cask in " ".join(casks).split():
+    return " ".join(shlex.split(DEFAULT_CASKS if value is None else value, comments=True)).split()
+
+
+def casks_in_brewfile(text: str) -> set[str]:
+    """Cask names declared on uncommented ``cask '...'`` lines."""
+    return {m.group(1) for line in text.splitlines() if (m := _CASK_LINE.match(line))}
+
+
+def configured_casks() -> set[str]:
+    """Every cask this device is set up to install, from Brewfiles and ``PROVISION_CASKS``."""
+    casks = set(provisioned_casks())
+    for brewfile in get_brewfiles():
+        casks |= casks_in_brewfile(brewfile.read_text(encoding="utf-8"))
+    return casks
+
+
+def install_device_casks() -> bool:
+    """Install the configured casks on every pass, including after a config change."""
+    for cask in provisioned_casks():
         listed = run_cmd(["brew", "list", "--cask", cask], check=False, capture=True)
         if listed.returncode:
             try:

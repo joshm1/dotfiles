@@ -43,6 +43,7 @@ Setup scripts are Python modules in `dotfiles_scripts/`. Run individually with `
 - `setup-dropbox` - Links private config files from Dropbox
 - `setup-zsh-history` - Configures shared zsh history (requires Dropbox)
 - `setup-gpg` - Generates GPG keys and device-specific gitconfig
+- `setup-launcher` - Installs every `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows` that is new or has a different version than the installed copy (bump the version in Alfred before exporting back), and adds BetterTouchTool window hotkeys; each half runs only when its cask (`alfred`, `bettertouchtool`) is in this device's Brewfiles or `PROVISION_CASKS`
 - `setup-private-repo` - Migrate `~/.dotfiles-private` from cloud-only storage to a private GitHub clone + per-machine GDrive runtime sync (see [Private Configuration](#private-configuration))
 
 ## Key Architecture

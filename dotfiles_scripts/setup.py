@@ -182,6 +182,9 @@ def cli() -> int:
     # launchd agents (e.g. hourly detach-cloud-cache)
     run_setup_module("setup_launchd")
 
+    # Alfred workflow + BetterTouchTool hotkeys, only where the Brewfiles install them
+    run_setup_module("setup_launcher")
+
     # Runs after setup_homebrew so codex is available for the security audit
     run_setup_module("setup_coding_tools")
 
