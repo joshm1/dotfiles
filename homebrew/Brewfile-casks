@@ -12,7 +12,6 @@ cask '1password-cli'            # 1Password CLI for scripting & SSH agent - http
 cask 'alt-tab'                  # Windows-style alt-tab window switcher - https://alt-tab-macos.netlify.app
 cask 'alfred'                   # Spotlight replacement & automation - https://www.alfredapp.com
 cask 'bettertouchtool'          # Window management & input customization - https://folivora.ai
-cask 'cleanshot'                # Screen capturing tool - https://getcleanshot.com
 cask 'linear'                   # Project management & issue tracking - https://linear.app
 cask 'loom'                     # Screen recording & sharing - https://www.loom.com
 cask 'notion'                   # Notes & collaboration - https://www.notion.so
