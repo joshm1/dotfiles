@@ -102,6 +102,10 @@ def _pull_keys_now() -> bool:
 def _pull_keys_from_op() -> bool:
     """Best-effort ``pull-ssh-keys-from-op`` — fetch disk keys from 1Password.
 
+    Returns False to fall back to the shared bucket. When op has no account
+    it asks what to do: retry once signed in, use the bucket, or skip keys
+    (which returns True so nothing else is pulled).
+
     Preferred over the shared bucket: private keys come straight from the
     source of truth and never touch cloud storage. Requires the 1Password CLI
     to be installed *and* signed in — both checked up front so an unconfigured
@@ -124,7 +128,22 @@ def _pull_keys_from_op() -> bool:
         )
         return False
     # Lazy import: only needed on the disk-keys path.
-    from dotfiles_scripts.op_ssh import ensure_op_signed_in
+    from dotfiles_scripts.op_ssh import ensure_op_signed_in, op_has_account
+
+    while not op_has_account():
+        print_warning("The 1Password CLI has no account, so it can't read your SSH keys.")
+        print(
+            "  r) retry, after turning on Settings > Developer > Integrate with 1Password CLI\n"
+            "     in the 1Password app (or running `op account add`)\n"
+            "  b) use the shared bucket instead\n"
+            "  s) skip SSH keys for now"
+        )
+        choice = input("Choice [r/b/s]: ").strip().lower()
+        if choice == "b":
+            return False
+        if choice == "s":
+            print_step("Skipping SSH keys; run `uv run setup-ssh-identity` to pull them later.")
+            return True
 
     if not ensure_op_signed_in():
         print_step(
@@ -133,11 +152,8 @@ def _pull_keys_from_op() -> bool:
         return False
     print_step("Pulling SSH keys from 1Password (op)")
     try:
-        result = subprocess.run(
-            ["uv", "run", "pull-ssh-keys-from-op"],
-            check=False,
-            timeout=180,
-        )
+        # No timeout: op waits for the 1Password app's approval prompt.
+        result = subprocess.run(["uv", "run", "pull-ssh-keys-from-op"], check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         print_warning(f"pull-ssh-keys-from-op invocation failed: {exc}")
         return False
@@ -200,6 +216,14 @@ def main() -> int:
     ssh_dir = _ssh_dir()
     if not ssh_dir.is_dir():
         print_warning(f"{ssh_dir} not found; private-dotfiles symlink may not be in place yet")
+        return 0
+
+    # A device that excludes .ssh from the symlink walk keeps its own local
+    # ~/.ssh (e.g. a machine key from setup-hooks/62-machine-ssh-key.sh), so
+    # keys pulled into the private tree would never be used there.
+    home_ssh = Path.home() / ".ssh"
+    if home_ssh.resolve() != ssh_dir.resolve():
+        print_step(f"{home_ssh} is not linked to {ssh_dir}; skipping (managed locally)")
         return 0
 
     backend = _resolve_backend()

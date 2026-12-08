@@ -12,6 +12,12 @@ supabase = "2.116.0"
 "github:braintrustdata/bt" = "latest"
 "npm:@metabase/cli" = "latest"
 
+# Linux only: the Macs get these from Homebrew. Omarchy machines take them from
+# mise because their AUR packages have few maintainers vouching for them.
+"aqua:rtk-ai/rtk" = { version = "latest", os = ["linux"] }          # Rust Token Killer CLI proxy
+"aqua:temporalio/cli" = { version = "latest", os = ["linux"] }      # Temporal CLI
+"pipx:py-spy" = { version = "latest", os = ["linux"] }              # Python sampling profiler
+
 [settings]
 
 [settings.node]

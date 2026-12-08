@@ -468,6 +468,40 @@ def _resolve_excludes(directory: Path, device_id: str) -> set[str]:
     return {name for name in names if isinstance(name, str)}
 
 
+def _resolve_requirements(directory: Path) -> dict[str, tuple[Path, str]]:
+    """Return entries in ``directory`` held back until a path in $HOME exists.
+
+    ``.dotfiles.yaml`` may contain:
+
+        requires:
+          Obsidian:
+            path: Obsidian/Default/.obsidian
+            message: Set up Obsidian Sync, then re-run setup.
+
+    Some apps must create a folder themselves (Obsidian Sync won't set up a
+    vault in a folder that already exists), so their entries wait until the
+    app has made ``path`` (relative to $HOME). Names are basenames of direct
+    children, like ``exclude:``, and apply on every device.
+    """
+    raw = _object_dict(_read_dotfiles_yaml(directory).get("requires"))
+    if raw is None:
+        return {}
+    requirements: dict[str, tuple[Path, str]] = {}
+    for name, spec in raw.items():
+        entry = _object_dict(spec)
+        if not isinstance(name, str) or entry is None:
+            continue
+        path = entry.get("path")
+        if not isinstance(path, str) or not path:
+            continue
+        message = entry.get("message")
+        requirements[name] = (
+            Path.home() / path,
+            message if isinstance(message, str) else "",
+        )
+    return requirements
+
+
 def _read_device_id() -> str:
     """Return the contents of ``~/.device_id``, or empty string if absent."""
     device_file = Path.home() / ".device_id"
@@ -671,10 +705,19 @@ def symlink_home_dir(home_dir: Path) -> bool:
         if not templates_valid:
             success = False
         excludes = _resolve_excludes(src_dir, device_id)
+        requirements = _resolve_requirements(src_dir)
 
         for src in sorted(src_dir.iterdir()):
             if src.name in excludes:
                 continue
+            if src.name in requirements:
+                required, message = requirements[src.name]
+                if not required.exists():
+                    print_warning(
+                        f"Not linking {target_dir / src.name} until {required} exists"
+                        + (f": {message}" if message else "")
+                    )
+                    continue
             if src.name in SKIP_FILES or src.name.endswith(SKIP_SUFFIXES):
                 continue
             # Skip files that are device-keyed variants (other devices' copies,

@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -10,9 +11,7 @@ BOOTSTRAP = Path(__file__).resolve().parents[1] / "bootstrap.sh"
 
 
 @pytest.mark.parametrize("mode", [[], ["--non-interactive"]], ids=["local", "ssh"])
-def test_bootstrap_runs_setup_with_the_selected_device(
-    tmp_path: Path, mode: list[str]
-) -> None:
+def test_bootstrap_runs_setup_with_the_selected_device(tmp_path: Path, mode: list[str]) -> None:
     bin_dir = tmp_path / ".local/bin"
     bin_dir.mkdir(parents=True)
 
@@ -21,6 +20,7 @@ def test_bootstrap_runs_setup_with_the_selected_device(
         path.write_text("#!/bin/sh\nset -eu\n" + source + "\n")
         path.chmod(0o755)
 
+    stub("uname", "echo Darwin")
     stub("brew", "exit 0")
     stub("gh", 'test "$1" = auth && test "$2" = status && test "$GH_TOKEN" = test-token')
     stub(
@@ -68,6 +68,61 @@ SH
     assert conflict.returncode != 0
     assert "already has device id 'mac.personal'" in conflict.stderr
     assert (tmp_path / ".device_id").read_text() == "mac.personal\n"
+
+
+def test_bootstrap_on_arch_installs_with_pacman_and_stops_before_setup(tmp_path: Path) -> None:
+    bin_dir = tmp_path / ".local/bin"
+    bin_dir.mkdir(parents=True)
+    log = tmp_path / "calls.log"
+
+    def stub(name: str, source: str) -> None:
+        path = bin_dir / name
+        path.write_text("#!/bin/sh\nset -eu\n" + source + "\n")
+        path.chmod(0o755)
+
+    stub("uname", "echo Linux")
+    stub("brew", f'echo "brew $*" >> {log}; exit 1')
+    stub("sudo", f'echo "sudo $*" >> {log}; exec "$@"')
+    gh = 'test "$1" = auth && test "$2" = status && test "$GH_TOKEN" = test-token'
+    stub(
+        "pacman",
+        f"""
+        echo "pacman $*" >> {log}
+        printf '#!/bin/sh\\n%s\\n' '{gh}' > {bin_dir}/gh
+        chmod +x {bin_dir}/gh
+        """,
+    )
+    stub(
+        "git",
+        """
+        test "$1" = clone
+        mkdir -p "$3/.git"
+        printf '#!/bin/sh\\necho ran shared setup\\n' > "$3/setup"
+        chmod +x "$3/setup"
+        """,
+    )
+    # Only basic tools on PATH, so a host's own git or gh can't stand in for pacman's.
+    sys_bin = tmp_path / "sys-bin"
+    sys_bin.mkdir()
+    for tool in ["cat", "chmod", "dirname", "ln", "mkdir", "readlink", "rm"]:
+        (sys_bin / tool).symlink_to(shutil.which(tool))
+    env = {"HOME": str(tmp_path), "PATH": str(sys_bin), "GH_TOKEN": "test-token"}
+    args = ["/bin/bash", str(BOOTSTRAP), "--device-id", "linux.omarchy", "--no-setup"]
+    for _ in range(2):
+        result = subprocess.run(args, env=env, capture_output=True, text=True, check=True)
+        assert "ran shared setup" not in result.stdout
+        assert "Run " in result.stdout
+
+    assert log.read_text().splitlines() == [
+        "sudo pacman -S --needed git github-cli",
+        "pacman -S --needed git github-cli",
+    ]
+    assert (tmp_path / ".device_id").read_text() == "linux.omarchy\n"
+    private = tmp_path / "projects/joshm1/dotfiles-private"
+    assert (tmp_path / ".dotfiles-private").resolve() == private
+    public = tmp_path / "projects/joshm1/dotfiles"
+    assert (tmp_path / ".dotfiles").resolve() == public
+    assert (public / ".git").is_dir()
 
 
 def test_device_casks_override_base_config_before_home_symlinks(

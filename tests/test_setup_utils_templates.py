@@ -189,3 +189,31 @@ def test_symlink_home_dir_rejects_non_mapping_templates_block(
 
     assert not setup_utils.symlink_home_dir(source_home)
     assert not (target_home / template.name).exists()
+
+
+def test_symlink_home_dir_holds_back_entries_until_required_path_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source_home = tmp_path / "private-home"
+    target_home = tmp_path / "target-home"
+    (source_home / "Vault").mkdir(parents=True)
+    (source_home / "Vault/mise.toml").write_text("", encoding="utf-8")
+    (source_home / ".dotfiles.yaml").write_text(
+        """requires:
+  Vault:
+    path: Vault/.app
+    message: open the app first
+""",
+        encoding="utf-8",
+    )
+    target_home.mkdir()
+    monkeypatch.setattr(setup_utils, "_read_device_id", lambda: "linux.test")
+    _set_home(monkeypatch, target_home)
+
+    assert setup_utils.symlink_home_dir(source_home)
+    assert not (target_home / "Vault").exists()
+    assert "open the app first" in capsys.readouterr().out
+
+    (target_home / "Vault/.app").mkdir(parents=True)
+    assert setup_utils.symlink_home_dir(source_home)
+    assert (target_home / "Vault/mise.toml").resolve() == source_home / "Vault/mise.toml"

@@ -1,0 +1,6 @@
+exclude:
+  linux.omarchy:
+    # Omarchy ships its own Neovim (LazyVim) and tmux configs; keep them
+    # until choosing between those and these.
+    - nvim
+    - tmux

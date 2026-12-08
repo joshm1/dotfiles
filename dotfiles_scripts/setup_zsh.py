@@ -26,7 +26,7 @@ def is_zsh_default() -> bool:
 
 
 def ensure_zsh_installed() -> str | None:
-    """Return the path to zsh, installing it via apt on Linux if missing."""
+    """Return the path to zsh, installing it via apt or pacman on Linux if missing."""
     zsh_path = shutil.which("zsh")
     if zsh_path:
         return zsh_path
@@ -45,7 +45,51 @@ def ensure_zsh_installed() -> str | None:
             return None
         return shutil.which("zsh")
 
+    if is_linux() and shutil.which("pacman"):
+        print_step("zsh not found — installing via pacman...")
+        try:
+            subprocess.run(
+                ["sudo", "pacman", "-S", "--needed", "--noconfirm", "zsh"],
+                check=True,
+                stdin=subprocess.DEVNULL,
+            )
+        except subprocess.CalledProcessError as e:
+            print_warning(f"Failed to install zsh: {e}")
+            return None
+        return shutil.which("zsh")
+
     return None
+
+
+ANTIDOTE_DIR = Path.home() / ".antidote"
+
+
+def ensure_antidote() -> None:
+    """Clone antidote into ~/.antidote on Arch, which has no Homebrew.
+
+    Macs and WSL get antidote from Homebrew; Arch has it only in the AUR, so
+    use antidote's documented git install there. ~/.zshrc falls back to it.
+    """
+    if not (is_linux() and shutil.which("pacman")):
+        return
+    if (ANTIDOTE_DIR / "antidote.zsh").is_file():
+        print_success(f"antidote already in {ANTIDOTE_DIR}")
+        return
+    print_step(f"Cloning antidote into {ANTIDOTE_DIR}...")
+    try:
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--depth=1",
+                "https://github.com/mattmc3/antidote.git",
+                str(ANTIDOTE_DIR),
+            ],
+            check=True,
+            stdin=subprocess.DEVNULL,
+        )
+    except subprocess.CalledProcessError as e:
+        print_warning(f"Failed to clone antidote: {e}")
 
 
 def set_zsh_default(zsh_path: str) -> bool:
@@ -94,6 +138,8 @@ def main() -> int:
     if not zsh_path:
         print_warning("zsh not available — skipping default-shell setup")
         return 0
+
+    ensure_antidote()
 
     if is_zsh_default():
         print_success("zsh is already the default shell")

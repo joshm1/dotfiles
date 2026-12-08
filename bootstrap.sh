@@ -1,9 +1,10 @@
 #!/bin/bash
-# Fresh Mac entry point, from Terminal or over SSH.
+# Fresh machine entry point, from a terminal or over SSH. Macs get Homebrew;
+# Arch Linux (Omarchy) gets git and gh from pacman and never touches Homebrew.
 set -euo pipefail
 
 usage() {
-    printf '%s\n' 'Usage: bootstrap.sh [--device-id ID] [--non-interactive]'
+    printf '%s\n' 'Usage: bootstrap.sh [--device-id ID] [--non-interactive] [--no-setup]'
 }
 
 fail() {
@@ -23,6 +24,18 @@ ensure_homebrew() {
     env -u GH_TOKEN -u GITHUB_TOKEN /bin/bash -c "$installer"
 }
 
+is_arch() {
+    [[ "$(uname -s)" == Linux ]] && command -v pacman >/dev/null
+}
+
+ensure_arch_tools() {
+    command -v git >/dev/null && command -v gh >/dev/null && return
+    printf '%s\n' 'Installing git and gh with pacman…'
+    local confirm=()
+    [[ "$non_interactive" == false ]] || confirm=(--noconfirm)
+    sudo pacman -S --needed "${confirm[@]}" git github-cli
+}
+
 if [[ "${1:-}" == --homebrew-only ]]; then
     ensure_homebrew
     exit
@@ -30,6 +43,7 @@ fi
 
 requested_id=
 non_interactive=false
+run_setup=true
 while (( $# )); do
     case "$1" in
         --device-id)
@@ -38,6 +52,7 @@ while (( $# )); do
             shift
             ;;
         --non-interactive|--force) non_interactive=true ;;
+        --no-setup) run_setup=false ;;
         -h|--help) usage; exit 0 ;;
         *) usage >&2; fail "Unknown option: $1" ;;
     esac
@@ -64,12 +79,15 @@ repository=joshm1/dotfiles
 public="$HOME/projects/$repository"
 private="$public-private"
 private_link="$HOME/.dotfiles-private"
+public_link="$HOME/.dotfiles"
 if [[ -e "$private_link" || -L "$private_link" ]]; then
     [[ "$private_link" -ef "$private" || "$(readlink "$private_link")" == "$private" ]] ||
         fail "$private_link already points to a different tree. Run $public/setup to configure that tree."
 fi
 
-if [[ "$non_interactive" == true ]]; then
+if is_arch; then
+    ensure_arch_tools
+elif [[ "$non_interactive" == true ]]; then
     NONINTERACTIVE=1 ensure_homebrew </dev/null
 else
     ensure_homebrew
@@ -105,11 +123,17 @@ sync_repo() {
 mkdir -p "$(dirname "$public")"
 sync_repo "$repository" "$public"
 sync_repo "$repository-private" "$private"
+[[ -e "$public_link" ]] || ln -s "$public" "$public_link"
 [[ -e "$private_link" ]] || ln -s "$private" "$private_link"
 if [[ ! -f "$id_file" ]]; then
     (set -o noclobber; printf '%s\n' "$device_id" > "$id_file")
 fi
 [[ "$(cat "$id_file")" == "$device_id" ]] || fail "Device id changed during bootstrap: $id_file"
+
+if [[ "$run_setup" == false ]]; then
+    printf 'Cloned to %s and %s. Run %s/setup when ready.\n' "$public" "$private" "$public"
+    exit 0
+fi
 
 # Keep preexisting SSH access when setup replaces ~/.ssh with the private tree.
 keys="$private/home/.ssh/authorized_keys"

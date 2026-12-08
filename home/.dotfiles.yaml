@@ -1,0 +1,5 @@
+exclude:
+  linux.omarchy:
+    # tmux reads ~/.tmux.conf as well as Omarchy's ~/.config/tmux/tmux.conf.
+    - .tmux.conf
+    - .tmux-ssh.conf

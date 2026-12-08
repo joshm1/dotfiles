@@ -116,6 +116,14 @@ def cli() -> int:
     # Resolve the private tree before any phase reads device options.
     ensure_private_dotfiles_symlink()
 
+    # mise's config templates run helpers from ~/bin (op-cached), which a
+    # fresh shell may not have on PATH yet.
+    # Installers such as dcg's --easy-mode append ~/.local/bin to rc files
+    # when it isn't on PATH, so make sure it is.
+    for directory in (Path.home() / ".local" / "bin", Path.home() / "bin"):
+        if str(directory) not in os.environ.get("PATH", "").split(os.pathsep):
+            os.environ["PATH"] = os.pathsep.join([str(directory), os.environ.get("PATH", "")])
+
     # Phase 2: Device ID (needed for device-specific Homebrew casks)
     run_setup_module("setup_device_id")
 
@@ -141,6 +149,9 @@ def cli() -> int:
 
     # fzf
     run_setup_module("setup_fzf")
+
+    # Before the steps that read secrets from 1Password (SSH keys, mise env).
+    run_setup_module("setup_op_cli")
 
     # Private configuration and cloud-synced state.
     if get_private_dotfiles() is not None:

@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import cast
 
 from dotfiles_scripts.setup_utils import (
+    DOTFILES_REPO,
+    PRIVATE_DOTFILES,
     is_mac,
     print_header,
     print_step,
@@ -76,6 +78,41 @@ def _security_audit(script_path: Path) -> None:
         print_warning("Codex audit returned no output")
 
 
+_GIT_AI_RC_MARKER = "# Added by git-ai installer"
+
+
+def _strip_git_ai_rc_lines() -> None:
+    """Drop the PATH block git-ai's installer appends to shell rc files.
+
+    It writes this machine's absolute home path (``/home/...`` or
+    ``/Users/...``) even when a ``$HOME`` line is already there, and the rc
+    files are links into the dotfiles repos, so the line would reach every
+    other machine. ``home/.zshrc`` carries a portable line instead.
+    """
+    repos = (DOTFILES_REPO.resolve(), PRIVATE_DOTFILES.resolve())
+    for name in (".zshrc", ".bashrc", ".bash_profile", ".profile"):
+        rc = (Path.home() / name).resolve()
+        if not rc.is_file() or not any(rc.is_relative_to(repo) for repo in repos):
+            continue
+        lines = rc.read_text().splitlines(keepends=True)
+        kept: list[str] = []
+        skip_next = False
+        for line in lines:
+            if skip_next:
+                skip_next = False
+                if ".git-ai/bin" in line:
+                    continue
+            if line.startswith(_GIT_AI_RC_MARKER):
+                skip_next = True
+                if kept and not kept[-1].strip():
+                    kept.pop()
+                continue
+            kept.append(line)
+        if kept != lines:
+            rc.write_text("".join(kept))
+            print_step(f"Removed git-ai's machine-specific PATH line from {rc}")
+
+
 def setup_git_ai() -> bool:
     git_ai = Path.home() / ".git-ai" / "bin" / "git-ai"
     if git_ai.exists():
@@ -87,6 +124,7 @@ def setup_git_ai() -> bool:
         req = urllib.request.Request(_GIT_AI_INSTALL, headers={"User-Agent": "curl/8.0"})
         script = urllib.request.urlopen(req).read()
         subprocess.run(["bash"], input=script, check=True)
+        _strip_git_ai_rc_lines()
         print_success("git-ai installed")
         return True
     except Exception as e:
@@ -114,7 +152,9 @@ def setup_dcg() -> bool:
     if _DCG_BIN.exists():
         print_step("Updating dcg (also reconfigures hooks for all AI agents)...")
         try:
-            subprocess.run([str(_DCG_BIN), "update"], check=True)
+            # --easy-mode answers the installer's prompts (shell startup check,
+            # predecessor removal) instead of asking on every setup run.
+            subprocess.run([str(_DCG_BIN), "update", "--easy-mode"], check=True)
             print_success("dcg updated")
         except Exception as e:
             print_warning(f"dcg update failed: {e}")

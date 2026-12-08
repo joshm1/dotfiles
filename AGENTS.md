@@ -37,11 +37,12 @@ Setup scripts are Python modules in `dotfiles_scripts/`. Run individually with `
 - `setup-homebrew` - Installs Homebrew and runs Brewfiles
 - `setup-neovim` - Installs neovim nightly
 - `setup-mise` - Installs mise for language version management
-- `setup-zsh` - Configures zsh with antidote
+- `setup-zsh` - Installs zsh (apt or pacman) and makes it the login shell; on Arch also clones antidote into `~/.antidote`
 - `setup-vim` - Sets up neovim
 - `setup-fzf` - Sets up fzf
 - `setup-dropbox` - Links private config files from Dropbox
 - `setup-zsh-history` - Configures shared zsh history (requires Dropbox)
+- `setup-op-cli` - Warns when the 1Password CLI is missing or has no account (mise env templates read secrets through `op-cached`); in a terminal, waits while you fix it
 - `setup-gpg` - Generates GPG keys and device-specific gitconfig
 - `setup-launcher` - Installs every `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows` that is new or has a different version than the installed copy (bump the version in Alfred before exporting back), and adds BetterTouchTool window hotkeys; each half runs only when its cask (`alfred`, `bettertouchtool`) is in this device's Brewfiles or `PROVISION_CASKS`
 - `setup-private-repo` - Migrate `~/.dotfiles-private` from cloud-only storage to a private GitHub clone + per-machine GDrive runtime sync (see [Private Configuration](#private-configuration))
@@ -202,6 +203,11 @@ For consumers without native includes, a per-directory `.dotfiles.yaml` may decl
 `${device_id}` in source and destination names, and prepends the configured comment
 marker with an “Edit <template> instead” notice. Use `optional: true` when only some
 devices provide the resolved template.
+
+`exclude:` (keyed by device id) skips direct children on that device. `requires:` holds
+a direct child back on every device until `path` (relative to `$HOME`) exists, and
+prints its `message` until then; use it for folders an app must create itself, such
+as an Obsidian vault.
 
 **Adding new dotfiles:**
 Simply add the file to `home/` in the structure you want (e.g., `home/.myconfig` → `~/.myconfig`), and it will be automatically symlinked on next setup run. For config directories that should be symlinked as a whole, add a `.symlink-dir` tag file inside.

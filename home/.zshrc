@@ -54,9 +54,11 @@ export FZF_DEFAULT_COMMAND='ag -g ""'
 # Helper for conditional node.js plugin loading
 is_node_enabled() { [[ "$ANTIGEN_BUNDLE_NODE" = y* ]] }
 
-# Antidote plugin manager (Homebrew on macOS / linuxbrew on Linux). Guarded so a
-# box without antidote doesn't abort the whole shell on `source`.
+# Antidote plugin manager (Homebrew on macOS / linuxbrew on Linux, or a clone in
+# ~/.antidote on Arch, made by setup_zsh). Guarded so a box without antidote
+# doesn't abort the whole shell on `source`.
 _antidote="${HOMEBREW_PREFIX:-/opt/homebrew}/opt/antidote/share/antidote/antidote.zsh"
+[[ -f "$_antidote" ]] || _antidote="$HOME/.antidote/antidote.zsh"
 if [[ -f "$_antidote" ]]; then
   source "$_antidote"
   antidote load
@@ -284,9 +286,24 @@ unset _brew_prefix
 
 # dcg: warn if hook was silently removed from Claude Code settings
 if command -v dcg &>/dev/null && command -v jq &>/dev/null; then
-  if [ -f "$HOME/.claude/settings.json" ] &&      ! jq -e '.hooks.PreToolUse[]? | select(.hooks[]?.command | test("dcg$"))'        "$HOME/.claude/settings.json" &>/dev/null; then
-    printf '\033[1;33m[dcg] Hook missing from ~/.claude/settings.json — run: dcg install\033[0m\n'
-  fi
+  (
+    dcg_claude_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+    case "$dcg_claude_dir" in
+      "~") dcg_claude_dir="$HOME" ;;
+      "~/"*) dcg_claude_dir="$HOME/${dcg_claude_dir#"~/"}" ;;
+    esac
+    case "$dcg_claude_dir" in
+      /*) ;;
+      *) dcg_claude_dir="$PWD/$dcg_claude_dir" ;;
+    esac
+    dcg_claude_settings="${dcg_claude_dir%/}/settings.json"
+    if { [ -n "${CLAUDE_CONFIG_DIR:-}" ] || [ -f "$dcg_claude_settings" ]; } && \
+       { [ ! -f "$dcg_claude_settings" ] || \
+         ! jq -e '.hooks.PreToolUse[]? | select(.hooks[]?.command | test("dcg\"?$"))' \
+           "$dcg_claude_settings" &>/dev/null; }; then
+      printf '\033[1;33m[dcg] Hook missing from %s — run: dcg install\033[0m\n' "$dcg_claude_settings"
+    fi
+  )
 fi
 
 export PATH="$HOME/.bun/bin:$PATH"  # coder-devbox-bootstrap:bun-path
@@ -295,8 +312,8 @@ export PATH="$HOME/.bun/bin:$PATH"  # coder-devbox-bootstrap:bun-path
 [ -d $HOME/.lmstudio ] && export PATH="$PATH:$HOME/.lmstudio/bin"
 # End of LM Studio CLI section
 
-# Added by git-ai installer on Thu Jun 11 15:21:34 EDT 2026
-export PATH="/Users/josh/.git-ai/bin:$PATH"
+# git-ai (setup_coding_tools strips the absolute-path line its installer appends)
+export PATH="$HOME/.git-ai/bin:$PATH"
 # The following lines have been added by Docker Desktop to enable Docker CLI completions.
 fpath=(/Users/josh/.docker/completions $fpath)
 autoload -Uz compinit

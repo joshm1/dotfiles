@@ -95,6 +95,8 @@ brew 'restic'                   # Fast, secure backup program - https://github.c
 # Utilities
 brew 'duti'                     # Select default apps for documents/URLs - https://github.com/moretension/duti
 brew 'gnupg'                    # GPG encryption & signing - used by mise, git commit signing
+brew 'minisign'                 # Signature verification - dcg update authenticates its installer with it
+brew 'cosign'                   # Sigstore signature verification - installers check release signatures with it
 brew 'ctags'                    # Code indexing tool
 brew 'cscope'                   # Code browsing tool
 brew 'diff-so-fancy'            # Better diff output - https://github.com/so-fancy/diff-so-fancy

@@ -207,13 +207,31 @@ def ensure_op_signed_in() -> bool:
     return True
 
 
+def op_has_account() -> bool:
+    """Whether the op CLI knows any account. ``op account list`` exits 0 with
+    none, and a later ``op read`` would then stop to offer ``op account add``."""
+    try:
+        result = subprocess.run(
+            ["op", "account", "list", "--format=json"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() not in ("", "[]")
+
+
 def op_read(reference: str, account: str, verbose: bool) -> bytes | None:
     """Run ``op read --account ... <reference>``; return stdout bytes or None."""
     cmd = ["op", "read", "--account", account, reference]
     if verbose:
         print_step(f"Running: {' '.join(cmd)}")
+    # No timeout: op may wait for the 1Password app's approval prompt, which
+    # takes as long as the person needs.
     try:
-        result = subprocess.run(cmd, check=False, capture_output=True, timeout=60)
+        result = subprocess.run(cmd, check=False, capture_output=True)
     except (OSError, subprocess.SubprocessError) as exc:
         print_warning(f"op read failed: {exc}")
         return None
