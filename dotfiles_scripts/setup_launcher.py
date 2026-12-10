@@ -135,6 +135,12 @@ def install_package(package: Path, target: Path) -> None:
         if staging.exists():
             shutil.rmtree(staging)
         archive.extractall(staging)
+        # extractall drops Unix modes, and Alfred runs some scripts (a Text View's script
+        # file) directly, so they need the executable bit the package gave them.
+        for entry in archive.infolist():
+            mode = (entry.external_attr >> 16) & 0o777
+            if mode and not entry.is_dir():
+                (staging / entry.filename).chmod(mode)
 
     user_prefs = target / "prefs.plist"
     if user_prefs.is_file():

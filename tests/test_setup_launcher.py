@@ -55,6 +55,18 @@ def test_install_package_replaces_files_and_keeps_user_prefs(tmp_path: Path) -> 
     assert setup_launcher.installed_workflows(prefs) == {"com.example.shortcuts": ("2.0", target)}
 
 
+def test_install_package_keeps_executable_scripts(tmp_path: Path) -> None:
+    package = tmp_path / "d.alfredworkflow"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("info.plist", plistlib.dumps({"bundleid": "com.example.x"}))
+        script = zipfile.ZipInfo("view.py")
+        script.external_attr = 0o755 << 16
+        archive.writestr(script, b"#!/usr/bin/python3\n")
+    target = tmp_path / "workflows" / "user.workflow.ABC"
+    setup_launcher.install_package(package, target)
+    assert (target / "view.py").stat().st_mode & 0o777 == 0o755
+
+
 def test_install_package_rejects_paths_outside_target(tmp_path: Path) -> None:
     target = tmp_path / "workflows" / "user.workflow.ABC"
     package = _package(tmp_path / "c.alfredworkflow", "1.0", {"../escape.py": b""})
