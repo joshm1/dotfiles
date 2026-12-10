@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Package an Alfred workflow kept in this repo under ``alfred/`` for ``setup-launcher``.
+"""Package an Alfred workflow for ``setup-launcher``.
+
+The workflow is a folder under this repo's ``alfred/``, or any folder given with ``--source``.
 
 Writes ``<Name>.alfredworkflow`` to Google Drive ``Apps/Alfred/Workflows`` (or ``--out``),
 versioned by a hash of its contents, so ``setup-launcher`` installs it wherever the
@@ -121,11 +123,16 @@ def build(source: Path, out_dir: Path) -> tuple[Path, str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workflow", help="Folder under alfred/, such as t3-threads")
+    which = parser.add_mutually_exclusive_group(required=True)
+    which.add_argument("workflow", nargs="?", help="Folder under alfred/, such as t3-threads")
+    which.add_argument("--source", type=Path, help="Workflow folder anywhere else")
     parser.add_argument("--out", type=Path, help="Output folder (default: Google Drive)")
     args = parser.parse_args(argv)
 
-    source = WORKFLOWS_ROOT / args.workflow
+    source = cast("Path | None", args.source) or WORKFLOWS_ROOT / str(args.workflow)
+    if not (source / "info.plist").is_file():
+        print(f"{source} has no info.plist", file=sys.stderr)
+        return 1
     out_dir = cast("Path | None", args.out) or workflows_dir()
     if out_dir is None:
         print("No Google Drive Apps/Alfred/Workflows folder; pass --out", file=sys.stderr)

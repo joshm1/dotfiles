@@ -8,10 +8,15 @@ differs from the installed copy, so bump a workflow's version in Alfred before
 exporting it back to Drive.
 
 BetterTouchTool: adds the global window-management hotkeys that are missing.
+
+``--alfred-package PATH`` installs just that package, for workflows kept outside Drive.
+``--alfred-config BUNDLE_ID KEY=VALUE…`` sets values in an installed workflow's
+configuration sheet.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import plistlib
 import shutil
@@ -151,47 +156,106 @@ def reload_workflow(bundle_id: str, attempts: int = 10) -> bool:
     return False
 
 
-def setup_alfred() -> None:
-    print_step("Alfred: workflows from Google Drive")
+def set_workflow_config(workflow_dir: Path, values: dict[str, str]) -> bool:
+    """Merges ``values`` into the workflow's saved configuration; True when it changed."""
+    path = workflow_dir / "prefs.plist"
+    try:
+        current = cast(dict[str, Any], plistlib.loads(path.read_bytes()))
+    except (OSError, plistlib.InvalidFileException):
+        current = {}
+    merged = {**current, **values}
+    if merged == current:
+        return False
+    path.write_bytes(plistlib.dumps(merged))
+    return True
+
+
+def install_workflow(package: Path, prefs: Path, installed: dict[str, tuple[str, Path]]) -> None:
+    workflow = read_package(package)
+    if workflow is None:
+        print_warning(f"Can't read {package.name} (no info.plist with a bundle id)")
+        return
+    if not needs_install(workflow, installed):
+        print_success(f"{workflow.name} is up to date")
+        return
+    current = installed.get(workflow.bundle_id)
+    fresh = prefs / "workflows" / f"user.workflow.{str(uuid.uuid4()).upper()}"
+    target = current[1] if current else fresh
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        install_package(package, target)
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
+        print_warning(f"Could not install {workflow.name}: {e}")
+        return
+    installed[workflow.bundle_id] = (workflow.version, target)
+    if reload_workflow(workflow.bundle_id):
+        print_success(f"Installed {workflow.name} {workflow.version}")
+    else:
+        print_warning(f"Installed {workflow.name}, but Alfred didn't reload it — restart Alfred")
+
+
+def alfred_prefs_or_warn() -> Path | None:
     if not any(Path("/Applications").glob("Alfred*.app")):
         print_warning("Alfred is not installed yet — skipping")
+        return None
+    prefs = alfred_preferences_dir()
+    if not prefs.is_dir():
+        print_warning("Alfred has no preferences yet — launch it once, then rerun")
+        return None
+    return prefs
+
+
+def setup_alfred() -> None:
+    print_step("Alfred: workflows from Google Drive")
+    prefs = alfred_prefs_or_warn()
+    if prefs is None:
         return
     source = workflows_dir()
     if source is None:
         print_warning(f"No Google Drive folder {WORKFLOWS_SUBDIR} found — skipping")
         return
-    prefs = alfred_preferences_dir()
-    if not prefs.is_dir():
-        print_warning("Alfred has no preferences yet — launch it once, then rerun")
-        return
-
     installed = installed_workflows(prefs)
     for package in sorted(source.glob("*.alfredworkflow")):
-        workflow = read_package(package)
-        if workflow is None:
-            print_warning(f"Can't read {package.name} (no info.plist with a bundle id)")
-            continue
-        if not needs_install(workflow, installed):
-            print_success(f"{workflow.name} is up to date")
-            continue
-        current = installed.get(workflow.bundle_id)
-        target = (
-            current[1]
-            if current
-            else prefs / "workflows" / f"user.workflow.{str(uuid.uuid4()).upper()}"
-        )
-        target.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            install_package(package, target)
-        except (OSError, ValueError, zipfile.BadZipFile) as e:
-            print_warning(f"Could not install {workflow.name}: {e}")
-            continue
-        if reload_workflow(workflow.bundle_id):
-            print_success(f"Installed {workflow.name} {workflow.version}")
-        else:
-            print_warning(
-                f"Installed {workflow.name}, but Alfred didn't reload it — restart Alfred"
-            )
+        install_workflow(package, prefs, installed)
+
+
+def parse_config(pairs: list[str]) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for pair in pairs:
+        key, sep, value = pair.partition("=")
+        if not sep or not key:
+            raise ValueError(f"Expected KEY=VALUE, got {pair!r}")
+        values[key] = value
+    return values
+
+
+def configure_alfred(packages: list[Path], config: list[str] | None) -> int:
+    print_step("Alfred: workflows")
+    prefs = alfred_prefs_or_warn()
+    if prefs is None:
+        return 0
+    installed = installed_workflows(prefs)
+    for package in packages:
+        install_workflow(package, prefs, installed)
+    if not config:
+        return 0
+    bundle_id, *pairs = config
+    try:
+        values = parse_config(pairs)
+    except ValueError as e:
+        print_warning(str(e))
+        return 1
+    current = installed.get(bundle_id)
+    if current is None:
+        print_warning(f"{bundle_id} is not installed — can't configure it")
+        return 0
+    if not set_workflow_config(current[1], values):
+        print_success(f"{bundle_id} configuration is up to date")
+    elif reload_workflow(bundle_id):
+        print_success(f"Configured {bundle_id}: {', '.join(sorted(values))}")
+    else:
+        print_warning(f"Configured {bundle_id}, but Alfred didn't reload it — restart Alfred")
+    return 0
 
 
 def _btt_applescript(command: str, payload: str) -> str:
@@ -250,11 +314,27 @@ def setup_btt() -> None:
     print_success(f"Added {len(missing)} window hotkeys" if missing else "Window hotkeys present")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--alfred-package", type=Path, action="append", default=[], help="Install this package"
+    )
+    parser.add_argument(
+        "--alfred-config",
+        nargs="+",
+        metavar="BUNDLE_ID KEY=VALUE",
+        help="Set configuration values of an installed workflow",
+    )
+    args = parser.parse_args(argv or [])
+    packages = cast("list[Path]", args.alfred_package)
+    config = cast("list[str] | None", args.alfred_config)
+
     print_header("Launcher shortcuts (Alfred + BetterTouchTool)")
     if not is_mac():
         print_step("Not macOS — skipping")
         return 0
+    if packages or config:
+        return configure_alfred(packages, config)
 
     casks = configured_casks()
     if ALFRED_CASK in casks:
@@ -268,5 +348,9 @@ def main() -> int:
     return 0
 
 
+def cli() -> int:
+    return main(sys.argv[1:])
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli())

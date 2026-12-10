@@ -63,6 +63,47 @@ def test_install_package_rejects_paths_outside_target(tmp_path: Path) -> None:
     assert not (tmp_path / "workflows" / "escape.py").exists()
 
 
+def test_set_workflow_config_merges_saved_values(tmp_path: Path) -> None:
+    (tmp_path / "prefs.plist").write_bytes(plistlib.dumps({"token": "kept"}))
+    assert setup_launcher.set_workflow_config(tmp_path, {"mode": "fast"})
+    assert not setup_launcher.set_workflow_config(tmp_path, {"mode": "fast"})
+    saved = plistlib.loads((tmp_path / "prefs.plist").read_bytes())
+    assert saved == {"token": "kept", "mode": "fast"}
+    assert setup_launcher.set_workflow_config(tmp_path / "fresh", {}) is False
+
+
+def test_parse_config_requires_key_value_pairs() -> None:
+    assert setup_launcher.parse_config(["a=1", "b=x=y", "c="]) == {"a": "1", "b": "x=y", "c": ""}
+    with pytest.raises(ValueError):
+        setup_launcher.parse_config(["novalue"])
+
+
+def test_install_from_path_and_configure(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    prefs = tmp_path / "Alfred.alfredpreferences"
+    (prefs / "workflows").mkdir(parents=True)
+    monkeypatch.setattr(setup_launcher, "alfred_prefs_or_warn", lambda: prefs)
+    reloaded: list[str] = []
+    monkeypatch.setattr(setup_launcher, "reload_workflow", lambda b: reloaded.append(b) or True)
+    package = _package(tmp_path / "d.alfredworkflow", "3.0")
+
+    config = ["com.example.shortcuts", "mode=fast"]
+    assert setup_launcher.configure_alfred([package], config) == 0
+    ((version, target),) = setup_launcher.installed_workflows(prefs).values()
+    assert version == "3.0"
+    assert plistlib.loads((target / "prefs.plist").read_bytes()) == {"mode": "fast"}
+    assert reloaded == ["com.example.shortcuts", "com.example.shortcuts"]
+
+    assert setup_launcher.configure_alfred([package], config) == 0
+    assert len(reloaded) == 2
+    assert setup_launcher.configure_alfred([], ["com.example.shortcuts", "bad"]) == 1
+
+
+def test_main_without_arguments_ignores_the_callers_argv(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["setup", "--unrelated"])
+    monkeypatch.setattr(setup_launcher, "is_mac", lambda: False)
+    assert setup_launcher.main() == 0
+
+
 def test_read_package_rejects_non_workflows(tmp_path: Path) -> None:
     not_zip = tmp_path / "broken.alfredworkflow"
     not_zip.write_text("nope", encoding="utf-8")

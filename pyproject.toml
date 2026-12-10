@@ -30,7 +30,7 @@ setup-op-cli = "dotfiles_scripts.setup_op_cli:main"
 setup-ssh-identity = "dotfiles_scripts.setup_ssh_identity:main"
 setup-private-hook = "dotfiles_scripts.setup_private_hook:main"
 setup-coding-tools = "dotfiles_scripts.setup_coding_tools:main"
-setup-launcher = "dotfiles_scripts.setup_launcher:main"
+setup-launcher = "dotfiles_scripts.setup_launcher:cli"
 build-alfred-workflow = "dotfiles_scripts.build_alfred_workflow:main"
 
 # Utility scripts (require rich optional dependency)
