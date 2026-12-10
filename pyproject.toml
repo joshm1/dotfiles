@@ -31,6 +31,7 @@ setup-ssh-identity = "dotfiles_scripts.setup_ssh_identity:main"
 setup-private-hook = "dotfiles_scripts.setup_private_hook:main"
 setup-coding-tools = "dotfiles_scripts.setup_coding_tools:main"
 setup-launcher = "dotfiles_scripts.setup_launcher:main"
+build-alfred-workflow = "dotfiles_scripts.build_alfred_workflow:main"
 
 # Utility scripts (require rich optional dependency)
 symlink-home-files = "dotfiles_scripts.symlink_home:cli"
@@ -61,6 +62,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "PTH"]
+
+[tool.ruff.lint.per-file-ignores]
+# Alfred hands workflow variables to scripts as lowercase environment variables.
+"alfred/**" = ["SIM112"]
 
 [tool.pyright]
 pythonVersion = "3.9"

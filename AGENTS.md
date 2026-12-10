@@ -45,6 +45,7 @@ Setup scripts are Python modules in `dotfiles_scripts/`. Run individually with `
 - `setup-op-cli` - Warns when the 1Password CLI is missing or has no account (mise env templates read secrets through `op-cached`); in a terminal, waits while you fix it
 - `setup-gpg` - Generates GPG keys and device-specific gitconfig
 - `setup-launcher` - Installs every `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows` that is new or has a different version than the installed copy (bump the version in Alfred before exporting back), and adds BetterTouchTool window hotkeys; each half runs only when its cask (`alfred`, `bettertouchtool`) is in this device's Brewfiles or `PROVISION_CASKS`
+- `build-alfred-workflow <name>` - Packages `alfred/<name>/` as a `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows`, versioned by a hash of its contents, so the next `setup-launcher` installs it. `alfred/t3-threads/` is the `t3` keyword: active T3 Code threads from this Mac and its linked environments (stdlib-only Python for `/usr/bin/python3`; tests in `tests/test_t3_threads.py`)
 - `setup-private-repo` - Migrate `~/.dotfiles-private` from cloud-only storage to a private GitHub clone + per-machine GDrive runtime sync (see [Private Configuration](#private-configuration))
 
 ## Key Architecture
