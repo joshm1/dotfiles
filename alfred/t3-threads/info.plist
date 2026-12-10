@@ -30,6 +30,16 @@
 				<key>vitoclose</key>
 				<false/>
 			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>A1F0A1F0-0000-4000-8000-000000000004</string>
+				<key>modifiers</key>
+				<integer>262144</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
 		</array>
 	</dict>
 	<key>createdby</key>
@@ -135,11 +145,35 @@
 			<key>version</key>
 			<integer>3</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>[ -n "$ctrl_workflow" ] &amp;&amp; [ -n "$ctrl_trigger" ] || exit 0
+/usr/bin/osascript -e 'on run argv' -e 'tell application id "com.runningwithcrayons.Alfred" to run trigger (item 2 of argv) in workflow (item 1 of argv) with argument (item 3 of argv)' -e 'end run' "$ctrl_workflow" "$ctrl_trigger" "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>A1F0A1F0-0000-4000-8000-000000000004</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string>Built from the dotfiles repo (alfred/t3-threads) by build-alfred-workflow and installed by setup-launcher. Edit it there, not in Alfred.
 
-t3 &lt;query&gt; lists active threads from this Mac's T3 Code and its linked environments, newest first. Enter opens the thread in T3 Code; ⌘Enter copies its web link; ⌥ shows the model.</string>
+t3 &lt;query&gt; lists active threads from this Mac's T3 Code and its linked environments, newest first. Enter opens the thread in T3 Code; ⌘Enter copies its web link; ⌥ shows the model. With a ⌃ workflow and trigger configured, ⌃Enter hands the thread's worktree path on this Mac to that workflow's External Trigger.</string>
 	<key>uidata</key>
 	<dict>
 		<key>A1F0A1F0-0000-4000-8000-000000000001</key>
@@ -162,6 +196,13 @@ t3 &lt;query&gt; lists active threads from this Mac's T3 Code and its linked env
 			<integer>260</integer>
 			<key>ypos</key>
 			<integer>150</integer>
+		</dict>
+		<key>A1F0A1F0-0000-4000-8000-000000000004</key>
+		<dict>
+			<key>xpos</key>
+			<integer>260</integer>
+			<key>ypos</key>
+			<integer>280</integer>
 		</dict>
 	</dict>
 	<key>userconfigurationconfig</key>
@@ -186,6 +227,69 @@ t3 &lt;query&gt; lists active threads from this Mac's T3 Code and its linked env
 			<string>textfield</string>
 			<key>variable</key>
 			<string>url_scheme</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Bundle id of a workflow that ⌃Enter hands a thread's worktree path to; leave empty for no ⌃ action</string>
+			<key>label</key>
+			<string>⌃ workflow</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>ctrl_workflow</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>External Trigger id in that workflow</string>
+			<key>label</key>
+			<string>⌃ trigger</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>ctrl_trigger</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>What ⌃Enter does, shown as the row's subtitle</string>
+			<key>label</key>
+			<string>⌃ label</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>ctrl_label</string>
 		</dict>
 	</array>
 	<key>variablesdontexport</key>

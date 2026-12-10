@@ -253,6 +253,23 @@ def test_thread_item_links() -> None:
     assert item["icon"] == {"path": "icons/idle.png"}
 
 
+def test_ctrl_hands_the_local_worktree_to_a_configured_workflow() -> None:
+    (row,) = _rows(_thread())
+    row["local"] = True
+    assert "ctrl" not in t3.thread_item(row, NOW, "t3code")["mods"]
+    assert t3.handoff_config({"ctrl_workflow": "com.example.flow"}) is None
+
+    handoff = t3.handoff_config(
+        {"ctrl_workflow": "com.example.flow", "ctrl_trigger": "open", "ctrl_label": "Run tools"}
+    )
+    ctrl = t3.thread_item(row, NOW, "t3code", handoff=handoff)["mods"]["ctrl"]
+    assert ctrl == {"arg": row["worktreePath"], "subtitle": "Run tools: jm-fe4b5759"}
+
+    row["local"] = False
+    remote = t3.thread_item(row, NOW, "t3code", handoff=handoff)["mods"]["ctrl"]
+    assert remote["valid"] is False
+
+
 def test_render_reports_failed_environments_and_reruns_while_busy() -> None:
     cache = {
         "threads": _search_set(),
@@ -345,6 +362,10 @@ def test_build_packages_an_installable_workflow(tmp_path: Path) -> None:
     assert not any("__pycache__" in name for name in names)
     assert icon.startswith(b"\x89PNG\r\n\x1a\n")
     assert info["objects"][0]["config"]["keyword"] == "t3"
+    ctrl = [c for c in info["connections"][info["objects"][0]["uid"]] if c["modifiers"] == 262144]
+    assert len(ctrl) == 1
+    variables = {field["variable"] for field in info["userconfigurationconfig"]}
+    assert {"ctrl_workflow", "ctrl_trigger", "ctrl_label"} <= variables
     assert build_alfred_workflow.build(WORKFLOW, tmp_path / "again")[1] == version
 
 
@@ -365,8 +386,16 @@ def test_refresh_keeps_reachable_environments(
     monkeypatch.setattr(t3, "fetch_environment", fetch)
     result = t3.refresh(NOW)
     assert [row["threadId"] for row in result["threads"]] == ["here"]
+    assert result["threads"][0]["local"] is True
     assert result["environments"] == [
         {"id": "env-local", "label": "Mutiny", "error": None},
         {"id": "env-office", "label": "Office", "error": "office unreachable"},
     ]
     assert json.loads((tmp_path / "threads.json").read_text()) == result
+
+
+def test_build_from_a_source_folder(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    assert build_alfred_workflow.main(["--source", str(WORKFLOW), "--out", str(out)]) == 0
+    assert (out / "T3_Threads.alfredworkflow").is_file()
+    assert build_alfred_workflow.main(["--source", str(tmp_path), "--out", str(out)]) == 1

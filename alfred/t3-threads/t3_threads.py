@@ -501,6 +501,7 @@ def normalize(env: Json, snapshot: Json, now: float) -> list[Json]:
                 "repo": repo,
                 "branch": branch,
                 "worktree": worktree_name(thread.get("worktreePath")),
+                "worktreePath": thread.get("worktreePath"),
                 "tickets": tickets_in(branch, title),
                 "prs": pr_numbers(thread.get("pullRequests") or []),
                 "state": thread_state(thread, now),
@@ -618,7 +619,10 @@ def refresh(now: float | None = None) -> Json:
     def load(env: Json) -> tuple[Json, list[Json], str | None]:
         try:
             snapshot = fetch_environment(env, tokens, backoff, local["origin"])
-            return env, normalize(env, snapshot, now), None
+            rows = normalize(env, snapshot, now)
+            for row in rows:
+                row["local"] = env is local
+            return env, rows, None
         except (FetchError, Unauthorized, ValueError, KeyError) as e:
             return env, [], str(e) or type(e).__name__
 
@@ -841,10 +845,33 @@ def icon(name: str) -> Json:
     return {"path": f"icons/{name}.png"}
 
 
-def thread_item(row: Json, now: float, scheme: str, labels: dict[str, str] | None = None) -> Json:
+def handoff_mod(row: Json, handoff: Json | None) -> Json | None:
+    """The ⌃ action that passes a thread's worktree to another workflow, when one is set up."""
+    if not handoff:
+        return None
+    path = row.get("worktreePath")
+    if not path or not row.get("local"):
+        return {"subtitle": "No worktree on this Mac", "valid": False}
+    return {"arg": path, "subtitle": f"{handoff['label']}: {row.get('worktree') or path}"}
+
+
+def handoff_config(env: dict[str, str]) -> Json | None:
+    workflow, trigger = env.get("ctrl_workflow", "").strip(), env.get("ctrl_trigger", "").strip()
+    if not workflow or not trigger:
+        return None
+    return {"label": env.get("ctrl_label", "").strip() or f"Open in {workflow}"}
+
+
+def thread_item(
+    row: Json,
+    now: float,
+    scheme: str,
+    labels: dict[str, str] | None = None,
+    handoff: Json | None = None,
+) -> Json:
     web = web_link(row)
     model = " · ".join(str(p) for p in (row.get("provider"), row.get("model")) if p)
-    return {
+    item: Json = {
         "uid": f"{row['envId']}/{row['threadId']}",
         "title": ("📌 " if row.get("pinned") else "") + row["title"],
         "subtitle": subtitle(row, now, labels),
@@ -859,9 +886,20 @@ def thread_item(row: Json, now: float, scheme: str, labels: dict[str, str] | Non
             "alt": {"subtitle": model or "Unknown model", "valid": False},
         },
     }
+    ctrl = handoff_mod(row, handoff)
+    if ctrl:
+        item["mods"]["ctrl"] = ctrl
+    return item
 
 
-def render(cache: Json | None, query: str, now: float, busy: bool, scheme: str) -> Json:
+def render(
+    cache: Json | None,
+    query: str,
+    now: float,
+    busy: bool,
+    scheme: str,
+    handoff: Json | None = None,
+) -> Json:
     items: list[Json] = []
     if cache is None:
         items.append(
@@ -876,7 +914,7 @@ def render(cache: Json | None, query: str, now: float, busy: bool, scheme: str) 
         threads = cache.get("threads", [])
         labels = repo_labels(threads)
         rows = search(threads, query)
-        items.extend(thread_item(row, now, scheme, labels) for row in rows)
+        items.extend(thread_item(row, now, scheme, labels, handoff) for row in rows)
         if not rows:
             items.append(
                 {
@@ -912,7 +950,7 @@ def script_filter(query: str) -> Json:
         start_background_refresh()
         busy = True
     scheme = os.environ.get("url_scheme") or "t3code"
-    return render(cache, query, now, busy, scheme)
+    return render(cache, query, now, busy, scheme, handoff_config(dict(os.environ)))
 
 
 def main(argv: list[str]) -> int:
