@@ -225,6 +225,23 @@ def test_subtitle_and_age() -> None:
     assert t3.relative_age(_iso(3 * 86400), NOW) == "3d"
 
 
+def test_repo_labels_keep_the_owner_only_when_names_collide() -> None:
+    rows = [
+        {"repo": "MutinyHQ/mutiny-frontend"},
+        {"repo": "joshm1/dotfiles"},
+        {"repo": "other/dotfiles"},
+        {"repo": ""},
+    ]
+    assert t3.repo_labels(rows) == {
+        "MutinyHQ/mutiny-frontend": "mutiny-frontend",
+        "joshm1/dotfiles": "joshm1/dotfiles",
+        "other/dotfiles": "other/dotfiles",
+    }
+    (row,) = _rows(_thread())
+    labels = t3.repo_labels([row])
+    assert t3.subtitle(row, NOW, labels).startswith("mutiny-frontend · ")
+
+
 def test_thread_item_links() -> None:
     (row,) = _rows(_thread(id="mcp:launch:abc"))
     item = t3.thread_item(row, NOW, "t3code")

@@ -806,10 +806,22 @@ def web_link(row: Json) -> str:
     return f"https://app.t3.codes/threads/{env}/{thread}"
 
 
-def subtitle(row: Json, now: float) -> str:
+def repo_labels(rows: list[Json]) -> dict[str, str]:
+    """Each repo's bare name, keeping the owner only where two repos share a name."""
+    repos = {str(row["repo"]) for row in rows if row.get("repo")}
+    owners: dict[str, set[str]] = {}
+    for repo in repos:
+        owners.setdefault(repo.rsplit("/", 1)[-1], set()).add(repo)
+    return {
+        repo: repo if len(owners[repo.rsplit("/", 1)[-1]]) > 1 else repo.rsplit("/", 1)[-1]
+        for repo in repos
+    }
+
+
+def subtitle(row: Json, now: float, labels: dict[str, str] | None = None) -> str:
     parts: list[str] = []
     if row.get("repo"):
-        parts.append(row["repo"])
+        parts.append((labels or {}).get(row["repo"], row["repo"]))
     branch, worktree = row.get("branch"), row.get("worktree")
     if branch and worktree and worktree != branch.replace("/", "-"):
         parts.append(f"{branch} ({worktree})")
@@ -829,13 +841,13 @@ def icon(name: str) -> Json:
     return {"path": f"icons/{name}.png"}
 
 
-def thread_item(row: Json, now: float, scheme: str) -> Json:
+def thread_item(row: Json, now: float, scheme: str, labels: dict[str, str] | None = None) -> Json:
     web = web_link(row)
     model = " · ".join(str(p) for p in (row.get("provider"), row.get("model")) if p)
     return {
         "uid": f"{row['envId']}/{row['threadId']}",
         "title": ("📌 " if row.get("pinned") else "") + row["title"],
-        "subtitle": subtitle(row, now),
+        "subtitle": subtitle(row, now, labels),
         "arg": deeplink(row, scheme),
         "autocomplete": row["title"],
         "icon": icon(row.get("state") or "idle"),
@@ -861,8 +873,10 @@ def render(cache: Json | None, query: str, now: float, busy: bool, scheme: str) 
             }
         )
     else:
-        rows = search(cache.get("threads", []), query)
-        items.extend(thread_item(row, now, scheme) for row in rows)
+        threads = cache.get("threads", [])
+        labels = repo_labels(threads)
+        rows = search(threads, query)
+        items.extend(thread_item(row, now, scheme, labels) for row in rows)
         if not rows:
             items.append(
                 {
