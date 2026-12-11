@@ -17,6 +17,7 @@ supabase = "2.116.0"
 "aqua:rtk-ai/rtk" = { version = "latest", os = ["linux"] }          # Rust Token Killer CLI proxy
 "aqua:temporalio/cli" = { version = "latest", os = ["linux"] }      # Temporal CLI
 "pipx:py-spy" = { version = "latest", os = ["linux"] }              # Python sampling profiler
+"npm:ntn" = "latest"
 
 [settings]
 
