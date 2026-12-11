@@ -1,0 +1,14 @@
+home/.config/mise/config.toml
+  h_072bc2b0d5cfa3 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "1f52a6cc0d6a7b6b0f4be5c21faa2e370a621e8f",
+  "prompts": {},
+  "humans": {
+    "h_072bc2b0d5cfa3": {
+      "author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
