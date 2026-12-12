@@ -1,0 +1,19 @@
+home/.zshrc
+  s_b659c671b20eb2::t_9b2832ba062be8 60-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7c628deb5c3c6479cbe9089c33269f31c97affa6",
+  "prompts": {},
+  "sessions": {
+    "s_b659c671b20eb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aaa17a6a-55dc-4a88-8a27-3a2bc9a17d89",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
