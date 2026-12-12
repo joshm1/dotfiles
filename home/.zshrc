@@ -97,6 +97,12 @@ export FZF_DEFAULT_COMMAND='ag -g ""'
 # Helper for conditional node.js plugin loading
 is_node_enabled() { [[ "$ANTIGEN_BUNDLE_NODE" = y* ]] }
 
+# zsh-syntax-highlighting draws comments in fg=black, which matches the
+# background in dark themes and hides them; a fixed 256-color gray stays
+# readable whatever palette the terminal uses.
+typeset -gA ZSH_HIGHLIGHT_STYLES
+ZSH_HIGHLIGHT_STYLES[comment]='fg=244'
+
 # Antidote plugin manager (Homebrew on macOS / linuxbrew on Linux, or a clone in
 # ~/.antidote on Arch, made by setup_zsh). Guarded so a box without antidote
 # doesn't abort the whole shell on `source`.
