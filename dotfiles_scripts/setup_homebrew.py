@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shlex
@@ -24,7 +25,6 @@ from dotfiles_scripts.setup_utils import (
     read_dotfiles_config,
     run_cmd,
 )
-from dotfiles_scripts.utils import utcnow
 
 DEFAULT_CASKS = "google-chrome 1password google-drive"
 
@@ -139,8 +139,17 @@ def get_brewfiles() -> list[Path]:
     return brewfiles
 
 
+def brewfiles_digest(brewfiles: list[Path]) -> str:
+    digest = hashlib.sha256()
+    for brewfile in brewfiles:
+        digest.update(f"{brewfile}\0".encode())
+        digest.update(brewfile.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
 def run_brew_bundle() -> bool:
-    """Run brew bundle for all Brewfiles."""
+    """Run brew bundle for all Brewfiles, again whenever any of them changes."""
     homebrew_dir = DOTFILES_REPO / "homebrew"
     installed_marker = homebrew_dir / ".installed"
 
@@ -149,26 +158,28 @@ def run_brew_bundle() -> bool:
     if main_brewfile.exists():
         create_symlink(main_brewfile, Path.home() / "Brewfile")
 
-    if installed_marker.exists():
-        print_step("Homebrew bundle already run")
-        print(f"  Delete {installed_marker} to run again")
+    brewfiles = get_brewfiles()
+    digest = brewfiles_digest(brewfiles)
+    if installed_marker.is_file() and installed_marker.read_text().strip() == digest:
+        print_step("Homebrew bundle up to date with the Brewfiles")
         return True
 
     print_step("Running brew bundle...")
-
-    brewfiles = get_brewfiles()
+    complete = True
     for brewfile in brewfiles:
         print_step(f"Installing from {brewfile.name}...")
         try:
             run_cmd(["brew", "bundle", f"--file={brewfile}"])
         except subprocess.CalledProcessError:
             print_warning(f"Some packages from {brewfile.name} failed to install")
+            complete = False
 
-    # Mark as installed
-    installed_marker.write_text(f"Installed: {utcnow().isoformat()}\n")
-    print_success("Homebrew bundle complete")
+    # Without the marker, the next run retries whatever failed.
+    if complete:
+        installed_marker.write_text(f"{digest}\n")
+        print_success("Homebrew bundle complete")
 
-    return True
+    return complete
 
 
 def main() -> int:
