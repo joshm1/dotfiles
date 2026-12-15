@@ -139,6 +139,24 @@ def get_backup_dir() -> Path:
     return _backup_dir
 
 
+def backup_target(target: Path, backup_dir: Path | None = None) -> None:
+    """Move ``target`` into the backup dir at its path relative to $HOME.
+
+    Keeping the relative path stops same-named targets (``skills``,
+    ``mise.toml``) backed up in one run from colliding.
+    """
+    if backup_dir is None:
+        backup_dir = get_backup_dir()
+    try:
+        relative = target.relative_to(Path.home())
+    except ValueError:
+        relative = target.relative_to(target.anchor)
+    backup_path = backup_dir / relative
+    backup_path.parent.mkdir(parents=True, exist_ok=True)
+    print_warning(f"Backing up {target} → {backup_path}")
+    target.rename(backup_path)
+
+
 def print_header(msg: str) -> None:
     """Print a section header."""
     print(f"\n{'=' * 60}")
@@ -425,11 +443,7 @@ def _render_template(source: Path, target: Path, comment: str) -> bool:
             temporary = Path(file.name)
 
         if (target.exists() or target.is_symlink()) and not managed:
-            backup_dir = get_backup_dir()
-            backup_dir.mkdir(parents=True, exist_ok=True)
-            backup_path = backup_dir / target.name
-            print_warning(f"Backing up {target} → {backup_path}")
-            target.rename(backup_path)
+            backup_target(target)
         temporary.replace(target)
     except OSError as exc:
         if temporary is not None:
@@ -663,12 +677,7 @@ def create_symlink(source: Path, target: Path, backup_dir: Path | None = None) -
 
     # Backup existing file/directory
     if target.exists() or target.is_symlink():
-        if backup_dir is None:
-            backup_dir = get_backup_dir()
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        backup_path = backup_dir / target.name
-        print_warning(f"Backing up {target} → {backup_path}")
-        target.rename(backup_path)
+        backup_target(target, backup_dir)
 
     # Create parent directory if needed
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -722,7 +731,9 @@ def symlink_home_dir(home_dir: Path) -> bool:
                 continue
             # Skip files that are device-keyed variants (other devices' copies,
             # or the current device's copy which is handled via `active` below).
-            if src.name in variants:
+            # A base file sharing an override's home name is skipped too, or
+            # every run would link it and then relink the override.
+            if src.name in variants or src.name in active or src.name in templates:
                 continue
 
             target = target_dir / src.name
