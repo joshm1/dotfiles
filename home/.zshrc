@@ -119,6 +119,8 @@ setopt no_beep
 alias vim="nvim"
 alias vi="nvim"
 # cld is an autoloaded function (~/.zsh/functions/cld): cmux-aware claude launcher
+# git-spice; shadows Ghostscript's gs in interactive shells
+alias gs="git-spice"
 [ -d "$HOME/.local/bin" ] && path=("$HOME/.local/bin" $path)
 [ -d "$HOME/bin" ] && path=("$HOME/bin" $path)
 
