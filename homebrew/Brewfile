@@ -60,8 +60,8 @@ tap 'derailed/k9s'              # Tap for the upstream k9s builds
 brew 'derailed/k9s/k9s'         # Kubernetes cluster TUI - https://github.com/derailed/k9s
 brew 'pulumi'                   # Infrastructure as code - https://github.com/pulumi/pulumi
 brew 'temporal'                 # Temporal Server/UI CLI - https://github.com/temporalio/cli
-tap 'coder/coder'               # Tap for the coder CLI (not in homebrew/core)
-brew 'coder'                    # Self-hosted remote dev environments - https://github.com/coder/coder
+tap 'coder/coder'               # Coder's own tap, which tracks its releases
+brew 'coder/coder/coder'        # Self-hosted remote dev environments - https://github.com/coder/coder; homebrew/core's coder conflicts with it
 
 # Containers & VMs
 brew 'docker-compose'           # Multi-container Docker apps - https://github.com/docker/compose
