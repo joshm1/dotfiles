@@ -1,0 +1,19 @@
+home/.config/mise/config.toml
+  s_5ee2c11eaf8699::t_852d106364640a 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7120848031bda7fbf1d9645b8a9e77bc79dcb9df",
+  "prompts": {},
+  "sessions": {
+    "s_5ee2c11eaf8699": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5adb64f7-e3d5-4c9a-abba-c0f5219fa783",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
