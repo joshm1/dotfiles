@@ -1,0 +1,21 @@
+alfred/keyword-aliases/alfred_search.sh
+  s_9cd63b296faa1a::t_55a80e754c0c7b 1-7
+alfred/keyword-aliases/info.plist
+  s_9cd63b296faa1a::t_7d46271b73d460 1-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "7e273588aee55cbfdf8f37308e5586e3d93611e3",
+  "prompts": {},
+  "sessions": {
+    "s_9cd63b296faa1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9d81e7f-9218-4a54-a5f7-fd1f7b30baba",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}

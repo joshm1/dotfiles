@@ -1,0 +1,21 @@
+home/.tmux.conf
+  s_2b22c7070238f4::t_b51a25704da2a1 33
+home/.zshrc
+  s_2b22c7070238f4::t_379c775bf10ad1 122-123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "69262544675ad34bd203e4216b0616007baca6e5",
+  "prompts": {},
+  "sessions": {
+    "s_2b22c7070238f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d20e5014-2f17-44eb-9162-f6494bc493d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}

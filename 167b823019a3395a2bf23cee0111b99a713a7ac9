@@ -1,0 +1,21 @@
+tests/test_setup_utils_idempotent.py
+  s_2b22c7070238f4::t_0c2f38b415f185 1-69
+dotfiles_scripts/setup_utils.py
+  s_2b22c7070238f4::t_a47505655a279a 142-159,446,680,734-736
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.22",
+  "base_commit_sha": "167b823019a3395a2bf23cee0111b99a713a7ac9",
+  "prompts": {},
+  "sessions": {
+    "s_2b22c7070238f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d20e5014-2f17-44eb-9162-f6494bc493d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
