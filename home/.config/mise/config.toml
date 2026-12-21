@@ -11,6 +11,7 @@ ruby = "3.2.2"
 supabase = "2.116.0"
 "github:braintrustdata/bt" = "latest"
 "npm:@metabase/cli" = "latest"
+"github:schpet/linear-cli" = "latest"  # linear: Linear CLI; auth from LINEAR_API_KEY - https://github.com/schpet/linear-cli
 
 # Linux only: the Macs get these from Homebrew. Omarchy machines take them from
 # mise because their AUR packages have few maintainers vouching for them.
