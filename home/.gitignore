@@ -83,3 +83,5 @@ docs/superpowers/
 
 **/.claude/settings.local.json
 .worktrees/
+
+__pycache__/
