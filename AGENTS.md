@@ -214,6 +214,8 @@ as an Obsidian vault.
 Simply add the file to `home/` in the structure you want (e.g., `home/.myconfig` → `~/.myconfig`), and it will be automatically symlinked on next setup run. For config directories that should be symlinked as a whole, add a `.symlink-dir` tag file inside.
 
 ### Shell Configuration Flow (home/.zshrc)
+Startup speed rules: don't `eval "$(tool init zsh)"`; use `_init_cache <tool> <command...> && source "$REPLY"`, which caches the output in `~/.cache/zsh-init` until the tool's binary changes. Don't call `compinit`: it runs once, before the first prompt (`_compinit_once`), and `compdef` calls made earlier are queued.
+
 1. Load device ID and hierarchical config (`_source_hierarchy`)
 2. Source private pre-config from `~/.dotfiles-private/...` via the symlinked `~/.zshrc.before.*`
 3. Configure direnv (silent export before instant prompt)
@@ -221,7 +223,7 @@ Simply add the file to `home/` in the structure you want (e.g., `home/.myconfig`
 5. Load antidote (zsh plugin manager) from static plugin list (`~/.zsh_plugins.txt`):
    - oh-my-zsh lib, brew, command-not-found
    - zsh-syntax-highlighting, zsh-autosuggestions (deferred)
-   - fzf, git, wd, zap-zsh/supercharge, zap-zsh/exa
+   - git, wd (deferred)
    - Powerlevel10k theme
    - Node.js bundles (conditional on `ANTIGEN_BUNDLE_NODE=y`)
 7. Autoload custom functions from `~/.zsh/functions/`
