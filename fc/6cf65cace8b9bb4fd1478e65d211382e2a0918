@@ -1,0 +1,51 @@
+AGENTS.md
+  s_81a8927c9301fe::t_a85f52f1a04bc6 217-218,226
+home/.p10k-ssh.zsh
+  s_31174ab8b0fb11::t_a20b06417448bb 85,1444-1462
+home/.p10k.zsh
+  s_31174ab8b0fb11::t_4eb60e46982923 80,1359-1377
+home/.zsh_plugins.txt
+  s_0fb7d6ce8f5cfe::t_4c8800bf3a9c33 11
+home/.zshrc
+  s_baabc08c7b4711::t_ef14cbad7ba858 35-64,67-80,105-120,122-198,206-227,264-265,315-328,330,378-381,432-443,457-474,504-536
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "fc6cf65cace8b9bb4fd1478e65d211382e2a0918",
+  "prompts": {},
+  "sessions": {
+    "s_0fb7d6ce8f5cfe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "81c03e79-9e73-4c45-bc2a-3a9e17297f78",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    },
+    "s_31174ab8b0fb11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05c764aa-6229-4445-a6df-8c084b5f6e93",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    },
+    "s_81a8927c9301fe": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "099a3411-bf05-48fa-8f47-8160af36fbec",
+        "model": "unknown"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    },
+    "s_baabc08c7b4711": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c9b6361-3ee5-4b29-bdf3-6191d9376297",
+        "model": "unknown"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
