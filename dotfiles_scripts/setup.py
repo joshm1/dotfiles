@@ -118,7 +118,7 @@ def cli() -> int:
 
     # mise's config templates run helpers from ~/bin (op-cached), which a
     # fresh shell may not have on PATH yet.
-    # Installers such as dcg's --easy-mode append ~/.local/bin to rc files
+    # Some installers append ~/.local/bin to rc files
     # when it isn't on PATH, so make sure it is.
     for directory in (Path.home() / ".local" / "bin", Path.home() / "bin"):
         if str(directory) not in os.environ.get("PATH", "").split(os.pathsep):

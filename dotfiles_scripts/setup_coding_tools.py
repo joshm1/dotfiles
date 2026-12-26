@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Claude Code companion tools: git-ai, dcg, and enabled plugins."""
+"""Install Claude Code companion tools: git-ai and enabled plugins."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.request
 from pathlib import Path
 from typing import cast
@@ -24,10 +23,6 @@ from dotfiles_scripts.setup_utils import (
 
 _CLAUDE_INSTALLER = "https://claude.ai/install.sh"
 _GIT_AI_INSTALL = "https://usegitai.com/install.sh"
-_DCG_BIN = Path.home() / ".local" / "bin" / "dcg"
-_DCG_INSTALLER = (
-    "https://raw.githubusercontent.com/Dicklesworthstone/destructive_command_guard/main/install.sh"
-)
 
 # settings.json (device-specific symlink) declares which plugins are enabled;
 # its `enabledPlugins` keys are `plugin@marketplace` ids. The enable toggle
@@ -49,33 +44,6 @@ _MARKETPLACE_SOURCES = {
     "joshm1-claude-plugins": str(Path.home() / "projects" / "joshm1" / "joshm1-claude-plugins"),
     "skills-private": str(Path.home() / "projects" / "joshm1" / "skills-private"),
 }
-
-
-def _security_audit(script_path: Path) -> None:
-    """Run a Codex security audit on the installer script. Non-blocking."""
-    if not shutil.which("codex"):
-        print_warning("codex not in PATH — skipping security audit")
-        return
-
-    print_step("Running Codex security audit on installer...")
-    result = subprocess.run(
-        [
-            "codex",
-            "exec",
-            f"Security audit of {script_path} — read the file, then report any risks: "
-            "arbitrary code execution, suspicious network calls beyond downloading the binary, "
-            "privilege escalation, path manipulation, eval of untrusted data, "
-            "hardcoded credentials, supply chain risks. Cite line numbers. End with: "
-            "SAFE TO RUN, REVIEW RECOMMENDED, or DO NOT RUN.",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    output = (result.stdout + result.stderr).strip()
-    if output:
-        print(output)
-    else:
-        print_warning("Codex audit returned no output")
 
 
 _GIT_AI_RC_MARKER = "# Added by git-ai installer"
@@ -146,41 +114,6 @@ def setup_claude() -> bool:
         print_warning(f"Claude Code install failed: {e}")
         return False
     return True
-
-
-def setup_dcg() -> bool:
-    if _DCG_BIN.exists():
-        print_step("Updating dcg (also reconfigures hooks for all AI agents)...")
-        try:
-            # --easy-mode answers the installer's prompts (shell startup check,
-            # predecessor removal) instead of asking on every setup run.
-            subprocess.run([str(_DCG_BIN), "update", "--easy-mode"], check=True)
-            print_success("dcg updated")
-        except Exception as e:
-            print_warning(f"dcg update failed: {e}")
-        return True
-
-    print_step("Installing dcg...")
-    try:
-        import time
-
-        url = f"{_DCG_INSTALLER}?{int(time.time())}"
-        with tempfile.NamedTemporaryFile(suffix=".sh", delete=False) as tmp:
-            tmp_path = Path(tmp.name)
-            tmp_path.write_bytes(urllib.request.urlopen(url).read())
-
-        _security_audit(tmp_path)
-
-        subprocess.run(["bash", str(tmp_path), "--easy-mode"], check=True)
-        tmp_path.unlink(missing_ok=True)
-        print_success("dcg installed and hooks configured for all AI agents")
-        return True
-    except Exception as e:
-        print_warning(f"dcg install failed: {e}")
-        print(
-            f"  Manual install: curl -fsSL '{_DCG_INSTALLER}?$(date +%s)' | bash -s -- --easy-mode"
-        )
-        return False
 
 
 def _enabled_plugin_ids() -> list[str]:
@@ -282,7 +215,6 @@ def main() -> int:
     print_header("Setting up Claude Code companion tools")
     ok = setup_claude() if is_mac() else True
     ok = setup_git_ai() and ok
-    ok = setup_dcg() and ok
     ok = setup_claude_plugins() and ok
     return 0 if ok else 1
 
