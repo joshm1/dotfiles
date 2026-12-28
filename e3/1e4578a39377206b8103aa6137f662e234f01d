@@ -1,0 +1,21 @@
+dotfiles_scripts/setup_utils.py
+  s_d05689b31608ec::t_8b7103ca9bc5f9 471-499,719-720,737
+tests/test_setup_utils_templates.py
+  s_d05689b31608ec::t_eaf91ff1fc32df 220-247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e31e4578a39377206b8103aa6137f662e234f01d",
+  "prompts": {},
+  "sessions": {
+    "s_d05689b31608ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3068dba5-9099-4aee-967b-decaab3f201a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
