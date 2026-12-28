@@ -1,0 +1,21 @@
+dotfiles_scripts/setup_launcher.py
+  s_74930644e875a3::t_090e6824cdb21b 138-143
+tests/test_setup_launcher.py
+  s_74930644e875a3::t_9905236cb1ec80 58-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "e1b5e72fc2cdf120dae4bf550c6efb98eb0dfe1d",
+  "prompts": {},
+  "sessions": {
+    "s_74930644e875a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f96adb9-01fc-4bda-a88f-c98eae99f956",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}

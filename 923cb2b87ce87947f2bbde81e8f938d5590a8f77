@@ -1,0 +1,23 @@
+alfred/t3-threads/info.plist
+  s_9cd63b296faa1a::t_f9967327005918 33-42,148-171,176,200-206,231-293
+alfred/t3-threads/t3_threads.py
+  s_9cd63b296faa1a::t_f7aa64e85a0521 504,622-625,848-871,874,889-902,917,953
+tests/test_t3_threads.py
+  s_9cd63b296faa1a::t_bf17bb2e44651f 256-272,365-368,389,395-401
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "923cb2b87ce87947f2bbde81e8f938d5590a8f77",
+  "prompts": {},
+  "sessions": {
+    "s_9cd63b296faa1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9d81e7f-9218-4a54-a5f7-fd1f7b30baba",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}

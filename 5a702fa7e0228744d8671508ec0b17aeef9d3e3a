@@ -1,0 +1,31 @@
+dotfiles_scripts/build_alfred_workflow.py
+  s_476b0755778e55::t_2dec6fcad72e4e 1-139
+tests/test_t3_threads.py
+  s_476b0755778e55::t_49cce928b75ad9 1-326
+  s_476b0755778e55::t_2552b31f679bca 327-355
+alfred/t3-threads/t3_threads.py
+  s_476b0755778e55::t_1f27a98a5a2cc7 1-887
+  s_476b0755778e55::t_914ee8e99ae154 888-915
+AGENTS.md
+  s_476b0755778e55::t_482a623acefc39 48
+alfred/t3-threads/info.plist
+  s_476b0755778e55::t_0e8e0187ef008b 1-198
+pyproject.toml
+  s_476b0755778e55::t_7364ca80478a63 34,66-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "5a702fa7e0228744d8671508ec0b17aeef9d3e3a",
+  "prompts": {},
+  "sessions": {
+    "s_476b0755778e55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d74268e5-4512-4fc7-b53d-b5e7ed2ef254",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}

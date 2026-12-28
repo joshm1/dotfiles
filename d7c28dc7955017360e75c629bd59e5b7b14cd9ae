@@ -1,0 +1,21 @@
+dotfiles_scripts/setup.py
+  s_e8e8e53899c026::t_be1e257cb6cd4a 121
+dotfiles_scripts/setup_coding_tools.py
+  s_e8e8e53899c026::t_66b587430700c0 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "d7c28dc7955017360e75c629bd59e5b7b14cd9ae",
+  "prompts": {},
+  "sessions": {
+    "s_e8e8e53899c026": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "db428f86-c24b-446a-904d-5c2f4e93c20f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
