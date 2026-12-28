@@ -482,6 +482,35 @@ def _resolve_excludes(directory: Path, device_id: str) -> set[str]:
     return {name for name in names if isinstance(name, str)}
 
 
+def _resolve_device_only(directory: Path, device_id: str) -> set[str]:
+    """Return filenames in ``directory`` reserved for other devices.
+
+    ``.dotfiles.yaml`` may contain:
+
+        only:
+          josh.dock:
+            - linux.omarchy
+
+    Each entry is linked only on the listed devices and skipped everywhere
+    else, including a machine with no ``~/.device_id``. Like ``exclude:``,
+    names are basenames of direct children.
+    """
+    config = _read_dotfiles_yaml(directory)
+    raw = _object_dict(config.get("only"))
+    if raw is None:
+        return set()
+    skipped: set[str] = set()
+    for name, raw_devices in raw.items():
+        if not isinstance(name, str):
+            continue
+        devices: set[str] = set()
+        if isinstance(raw_devices, list):
+            devices = {d for d in cast(list[object], raw_devices) if isinstance(d, str)}
+        if device_id not in devices:
+            skipped.add(name)
+    return skipped
+
+
 def _resolve_requirements(directory: Path) -> dict[str, tuple[Path, str]]:
     """Return entries in ``directory`` held back until a path in $HOME exists.
 
@@ -696,7 +725,8 @@ def symlink_home_dir(home_dir: Path) -> bool:
     Otherwise, recurse into it and symlink children.
 
     A directory may also contain a ``.dotfiles.yaml`` with ``symlinks:``
-    overrides or ``templates:`` entries rendered through Jinja.
+    overrides, ``templates:`` entries rendered through Jinja, and per-device
+    ``exclude:`` (deny) or ``only:`` (allow) lists.
 
     Returns True if every symlink succeeded, False otherwise.
     """
@@ -713,7 +743,7 @@ def symlink_home_dir(home_dir: Path) -> bool:
         variants.update(template_variants)
         if not templates_valid:
             success = False
-        excludes = _resolve_excludes(src_dir, device_id)
+        excludes = _resolve_excludes(src_dir, device_id) | _resolve_device_only(src_dir, device_id)
         requirements = _resolve_requirements(src_dir)
 
         for src in sorted(src_dir.iterdir()):

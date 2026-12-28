@@ -217,3 +217,31 @@ def test_symlink_home_dir_holds_back_entries_until_required_path_exists(
     (target_home / "Vault/.app").mkdir(parents=True)
     assert setup_utils.symlink_home_dir(source_home)
     assert (target_home / "Vault/mise.toml").resolve() == source_home / "Vault/mise.toml"
+
+
+@pytest.mark.parametrize(
+    ("device_id", "linked"),
+    [("linux.omarchy", True), ("mac.mutiny", False), ("", False)],
+)
+def test_symlink_home_dir_links_only_entries_on_their_listed_devices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, device_id: str, linked: bool
+) -> None:
+    source_home = tmp_path / "private-home"
+    target_home = tmp_path / "target-home"
+    (source_home / "plugin").mkdir(parents=True)
+    (source_home / "plugin/.symlink-dir").touch()
+    (source_home / "shared.conf").write_text("", encoding="utf-8")
+    (source_home / ".dotfiles.yaml").write_text(
+        """only:
+  plugin:
+    - linux.omarchy
+""",
+        encoding="utf-8",
+    )
+    target_home.mkdir()
+    monkeypatch.setattr(setup_utils, "_read_device_id", lambda: device_id)
+    _set_home(monkeypatch, target_home)
+
+    assert setup_utils.symlink_home_dir(source_home)
+    assert (target_home / "plugin").is_symlink() is linked
+    assert (target_home / "shared.conf").resolve() == source_home / "shared.conf"
