@@ -1,0 +1,19 @@
+AGENTS.md
+  s_67d92fe62d0875::t_437145be25bc10 220-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2f960a0dddbf1275d15a037f02fde4deb1d44eb",
+  "prompts": {},
+  "sessions": {
+    "s_67d92fe62d0875": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc8f7fdb-622a-4155-9fa8-2615bf9e0871",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Josh McDade <josh.ncsu@gmail.com>"
+    }
+  }
+}
