@@ -217,7 +217,8 @@ For consumers without native includes, a per-directory `.dotfiles.yaml` may decl
 marker with an “Edit <template> instead” notice. Use `optional: true` when only some
 devices provide the resolved template.
 
-`exclude:` (keyed by device id) skips direct children on that device. `requires:` holds
+`exclude:` (keyed by device id) skips direct children on that device; `only:` (keyed by
+child name) links a direct child only on the device ids listed. `requires:` holds
 a direct child back on every device until `path` (relative to `$HOME`) exists, and
 prints its `message` until then; use it for folders an app must create itself, such
 as an Obsidian vault.
