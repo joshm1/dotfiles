@@ -6,10 +6,12 @@
     <string>com.dotfiles-private.check-repo</string>
 
     <!--
-      Once an hour: git fetch + count behind/ahead/dirty in
-      ~/.dotfiles-private. If any are non-zero, fire one
-      macOS notification. Cooldown is 1h per distinct message; clean state
-      clears the cooldown so the next problem fires immediately.
+      Once an hour: git fetch, then bring ~/.dotfiles-private up to date
+      with origin when it's behind (fast-forward, or rebase local commits with
+      conflicts resolved headlessly by claude or codex; never pushes). Then
+      count behind/ahead/dirty, and if any are non-zero or the update needs a
+      look, fire one macOS notification. Cooldown is 1h per distinct message;
+      clean state clears the cooldown so the next problem fires immediately.
 
       Bails silently when the local clone is missing — safe to ship even
       on machines that haven't been bootstrapped yet.
@@ -30,7 +32,7 @@
     <array>
         <string>/bin/bash</string>
         <string>-lc</string>
-        <string>mkdir -p "$HOME/.cache/dotfiles-private" &amp;&amp; cd "$HOME/.dotfiles" &amp;&amp; uv run check-private-repo &gt;&gt; "$HOME/.cache/dotfiles-private/check-repo.log" 2&gt;&amp;1</string>
+        <string>mkdir -p "$HOME/.cache/dotfiles-private" &amp;&amp; cd "$HOME/.dotfiles" &amp;&amp; uv run check-private-repo --update &gt;&gt; "$HOME/.cache/dotfiles-private/check-repo.log" 2&gt;&amp;1</string>
     </array>
 
     <key>StartInterval</key>

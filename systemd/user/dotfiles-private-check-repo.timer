@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly check of ~/.dotfiles-private against origin
+
+[Timer]
+OnStartupSec=2min
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

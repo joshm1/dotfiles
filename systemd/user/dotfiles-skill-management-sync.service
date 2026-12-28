@@ -1,0 +1,7 @@
+[Unit]
+Description=Turn off in Codex the agent skills that Claude Code has turned off
+Documentation=file://%h/.agents/skills/skill-management/SKILL.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env uv run --quiet %h/.agents/skills/skill-management/scripts/skills.py sync --notify

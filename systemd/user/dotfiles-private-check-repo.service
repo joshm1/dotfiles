@@ -1,0 +1,10 @@
+[Unit]
+Description=Bring ~/.dotfiles-private up to date with origin, and notify when it is out of sync
+Documentation=file://%h/.dotfiles/dotfiles_scripts/check_private_repo.py
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.dotfiles
+ExecStart=/usr/bin/env uv run --quiet check-private-repo --update
+# A conflict resolved by claude or codex can take several minutes.
+TimeoutStartSec=1h

@@ -193,6 +193,9 @@ def cli() -> int:
     # launchd agents (e.g. hourly detach-cloud-cache)
     run_setup_module("setup_launchd")
 
+    # systemd user timers, the Linux counterpart (e.g. hourly check-private-repo)
+    run_setup_module("setup_systemd_user")
+
     # Alfred workflow + BetterTouchTool hotkeys, only where the Brewfiles install them
     run_setup_module("setup_launcher")
 

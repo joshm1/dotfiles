@@ -44,6 +44,7 @@ Setup scripts are Python modules in `dotfiles_scripts/`. Run individually with `
 - `setup-zsh-history` - Configures shared zsh history (requires Dropbox)
 - `setup-op-cli` - Warns when the 1Password CLI is missing or has no account (mise env templates read secrets through `op-cached`); in a terminal, waits while you fix it
 - `setup-gpg` - Generates GPG keys and device-specific gitconfig
+- `setup-systemd-user` - Linux counterpart of the LaunchAgents: links the units in `systemd/user/` into `~/.config/systemd/user/` and enables and restarts their timers (hourly `check-private-repo --update`, daily skill-management sync)
 - `setup-launcher` - Installs every `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows` that is new or has a different version than the installed copy (bump the version in Alfred before exporting back), and adds BetterTouchTool window hotkeys; each half runs only when its cask (`alfred`, `bettertouchtool`) is in this device's Brewfiles or `PROVISION_CASKS`
 - `build-alfred-workflow <name>` - Packages `alfred/<name>/` as a `.alfredworkflow` in Google Drive `Apps/Alfred/Workflows`, versioned by a hash of its contents, so the next `setup-launcher` installs it. `alfred/t3-threads/` is the `t3` keyword: active T3 Code threads from this Mac and its linked environments (stdlib-only Python for `/usr/bin/python3`; tests in `tests/test_t3_threads.py`). `alfred/youtube-music/` is the `ym` keyword: the player controls of Chrome's YouTube Music tab and song search. `chrome.js` addresses each Chrome process by pid through ScriptingBridge, because automation browsers run alongside the real one. Chrome runs Apple Events scripts in an isolated world, so state comes from the DOM; in-app navigation and volume go through a nonce'd script in the page's own world. It needs Chrome's View › Developer › Allow JavaScript from Apple Events. Tests are in `tests/test_youtube_music.py`.
 - `setup-private-repo` - Migrate `~/.dotfiles-private` from cloud-only storage to a private GitHub clone + per-machine GDrive runtime sync (see [Private Configuration](#private-configuration))
@@ -146,15 +147,25 @@ copies the git-tracked subset of files from the existing GDrive copy
 into the clone, retargets the `~/.dotfiles-private` symlink, sets up
 the per-machine GDrive runtime bucket, and registers two LaunchAgents:
 
-- `com.dotfiles-private.check-repo` (hourly) — `git fetch` + check
-  for behind/ahead/uncommitted state, fire one macOS notification when
-  out of sync. Never auto-pulls or auto-pushes.
+- `com.dotfiles-private.check-repo` (hourly) — `git fetch`, then
+  `check-private-repo --update`: when behind, fast-forward, or rebase the
+  local commits onto origin in a throwaway worktree, with conflicts
+  resolved headlessly by `claude -p` (file edits and read-only git only,
+  no user hooks or MCP servers; `codex exec` when claude is missing or
+  fails). The checkout moves with `git reset --keep`, so uncommitted
+  edits are never overwritten; when they overlap, the rebased result is
+  kept at `refs/dotfiles-auto-update/<branch>`. Never pushes. Skips while
+  a git operation is in progress or changes are staged. One notification
+  for behind/ahead/uncommitted state, a failed update, or conflicts the
+  agent resolved (review them with `git log -p`). Code:
+  `dotfiles_scripts/private_repo_update.py`.
 - `com.dotfiles-private.sync-runtime` (every 5 min) — rsync the
   runtime subset between local and `<gdrive>/dotfiles-runtime/${device_id}/`.
 
 Manual on-demand commands:
 
 - `check-private-repo --status` — show local vs origin state.
+- `check-private-repo --update` — run the scheduled update now.
 - `check-private-repo --force` — fire notification regardless of cooldown.
 - `sync-private-runtime` — pull-then-push immediately.
 - `sync-private-runtime --pull` / `--push` / `--status`.
@@ -170,10 +181,11 @@ back to Dropbox if GD isn't mounted. So a Dropbox-only machine still
 gets cross-machine sync of zsh history / `~/.claude/projects/` etc., it
 just lives at `<dropbox>/dotfiles-runtime/${device_id}/` instead.
 
-**Non-macOS limitation**: the two LaunchAgents only register on macOS.
-Linux/WSL machines should set up cron or systemd-user units that invoke
-`uv run check-private-repo` hourly and `uv run sync-private-runtime`
-every 5 minutes.
+**Linux**: `setup-systemd-user` installs `dotfiles-private-check-repo.timer`
+(hourly, the same `check-private-repo --update`, notifying through
+`notify-send`; output in `journalctl --user -u dotfiles-private-check-repo`)
+and `dotfiles-skill-management-sync.timer`. There is no Linux timer for
+`sync-private-runtime` yet.
 
 ### Symlink Management
 Dotfiles are organized in the `home/` directory, which mirrors the `$HOME` directory structure. The setup script automatically discovers and symlinks all files from `home/` to `$HOME`.

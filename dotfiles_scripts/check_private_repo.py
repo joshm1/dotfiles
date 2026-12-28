@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
-"""Notify when ``~/.dotfiles-private`` is out of sync with origin.
+"""Keep ``~/.dotfiles-private`` in step with origin, and notify when it isn't.
 
-Runs hourly via launchd. Performs a ``git fetch`` and counts how many
-commits the local branch is behind/ahead of its upstream, plus whether
-the working tree is dirty. Fires a single macOS notification when any
-of those conditions is non-zero, then suppresses repeats with the same
-message for one hour.
+Runs hourly via launchd (macOS) or a systemd user timer (Linux). Performs a
+``git fetch`` and counts how many commits the local branch is behind/ahead of
+its upstream, plus whether the working tree is dirty. Fires a single desktop
+notification when any of those conditions is non-zero, then suppresses
+repeats with the same message for one hour.
 
-Never auto-pulls or auto-pushes — merge resolution is a human task.
-Exit code is always 0 (launchd should not see "failures"; transient
-network issues are recorded silently and retried on the next tick).
+With ``--update`` (what the schedulers pass), a checkout that is behind is
+first brought up to date by ``private_repo_update``: a fast-forward, or a
+rebase of the local commits with conflicts resolved headlessly by claude or
+codex. It never pushes. Exit code is always 0 (the schedulers should not see
+"failures"; transient network issues are recorded silently and retried on the
+next tick).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import platform
 import shlex
+import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import cast
 
 import click
 
+from dotfiles_scripts import private_repo_update
 from dotfiles_scripts.setup_utils import (
     PRIVATE_DOTFILES,
     print_step,
@@ -37,6 +45,8 @@ CACHE_DIR = Path.home() / ".cache" / "dotfiles-private"
 STATE_FILE = CACHE_DIR / "check-repo-state.json"
 LOG_FILE = CACHE_DIR / "check-repo.log"
 LOG_MAX_BYTES = 1_000_000
+UPDATE_DIR = CACHE_DIR / "auto-update"
+UPDATE_LOCK = CACHE_DIR / "auto-update.lock"
 
 NOTIFY_COOLDOWN_SECONDS = 3600  # don't repeat the same notification within 1h
 FETCH_TIMEOUT_SECONDS = 30
@@ -120,16 +130,17 @@ def _has_upstream() -> bool:
     return code == 0
 
 
-def _gather() -> dict[str, object] | None:
+def _gather(fetch: bool = True) -> dict[str, object] | None:
     """Run git probes and return a state dict, or None if the repo isn't usable."""
     if not (PRIVATE_DOTFILES / ".git").is_dir():
         return None
 
     # Fetch — soft-fail (network may be down). Don't notify on fetch failure;
     # a stale "behind" reading is fine until next tick.
-    fetch_code, fetch_out = _git(["fetch", "--quiet"], timeout=FETCH_TIMEOUT_SECONDS)
-    if fetch_code != 0:
-        _log(f"fetch failed: {fetch_out}")
+    if fetch:
+        fetch_code, fetch_out = _git(["fetch", "--quiet"], timeout=FETCH_TIMEOUT_SECONDS)
+        if fetch_code != 0:
+            _log(f"fetch failed: {fetch_out}")
 
     if not _has_upstream():
         # Branch has no upstream yet (fresh clone before push). Treat as no-op.
@@ -183,6 +194,16 @@ def _notify_via_terminal_notifier(title: str, message: str) -> bool:
 
 def _notify(title: str, message: str) -> None:
     if not _is_mac():
+        if shutil.which("notify-send"):
+            try:
+                subprocess.run(
+                    ["notify-send", "--app-name=dotfiles-private", title, message],
+                    check=False,
+                    capture_output=True,
+                    timeout=10,
+                )
+            except (OSError, subprocess.SubprocessError) as e:
+                _log(f"notify failed: {e}")
         return
     if _notify_via_terminal_notifier(title, message):
         return
@@ -213,7 +234,7 @@ def _build_message(probe: dict[str, object]) -> str | None:
     return "; ".join(parts) if parts else None
 
 
-def _maybe_notify(message: str, force: bool) -> bool:
+def _maybe_notify(message: str, force: bool, title: str = "dotfiles-private out of sync") -> bool:
     """Fire notification respecting cooldown. Returns True if fired."""
     state = _load_state()
     now = time.time()
@@ -227,10 +248,7 @@ def _maybe_notify(message: str, force: bool) -> bool:
             and now - last_ts < NOTIFY_COOLDOWN_SECONDS
         ):
             return False
-    _notify(
-        "dotfiles-private out of sync",
-        f"{message}. Run `cd ~/.dotfiles-private && git status`.",
-    )
+    _notify(title, f"{message}. Run `cd ~/.dotfiles-private && git status`.")
     state["last_message"] = message
     state["last_notify_ts"] = now
     _save_state(state)
@@ -238,7 +256,46 @@ def _maybe_notify(message: str, force: bool) -> bool:
     return True
 
 
-def _do_check(force: bool) -> int:
+@contextmanager
+def _update_lock() -> Generator[bool, None, None]:
+    """Hold an exclusive lock so a manual run and a scheduled one never overlap."""
+    _ensure_cache_dir()
+    with UPDATE_LOCK.open("w") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        yield True
+
+
+def _resolve(worktree: Path, files: Sequence[str]) -> str:
+    return private_repo_update.resolve_with_agent(worktree, files, log=_log)
+
+
+def _update_note(outcome: private_repo_update.Outcome) -> str | None:
+    """What the user should hear about an update, or None when it was routine."""
+    if outcome.status in ("skipped", "failed"):
+        return f"auto-update {outcome.status}: {outcome.detail}"
+    if outcome.resolved:
+        return (
+            f"{outcome.detail}; {outcome.resolver} resolved conflicts in "
+            f"{', '.join(outcome.resolved)}, review them with git log -p"
+        )
+    return None
+
+
+def _auto_update() -> str | None:
+    with _update_lock() as locked:
+        if not locked:
+            _log("update: another run holds the lock — skipping")
+            return None
+        outcome = private_repo_update.update(PRIVATE_DOTFILES, UPDATE_DIR, _resolve, _log)
+    _log(f"update: {outcome.status}{f' ({outcome.detail})' if outcome.detail else ''}")
+    return _update_note(outcome)
+
+
+def _do_check(force: bool, update: bool = False) -> int:
     probe = _gather()
     if probe is None:
         _log("repo not bootstrapped — skipping")
@@ -246,7 +303,13 @@ def _do_check(force: bool) -> int:
     if probe.get("no_upstream"):
         _log("branch has no upstream yet — skipping")
         return 0
-    message = _build_message(probe)
+    note: str | None = None
+    behind = probe.get("behind", 0)
+    if update and isinstance(behind, int) and behind > 0:
+        note = _auto_update()
+        probe = _gather(fetch=False) or probe
+    status = _build_message(probe)
+    message = "; ".join(part for part in (note, status) if part) or None
     if message is None:
         # Clean state — clear any stale notify suppression so the next problem fires immediately.
         state = _load_state()
@@ -256,7 +319,10 @@ def _do_check(force: bool) -> int:
             _save_state(state)
         _log("clean")
         return 0
-    fired = _maybe_notify(message, force=force)
+    title = (
+        "dotfiles-private updated" if note and status is None else "dotfiles-private out of sync"
+    )
+    fired = _maybe_notify(message, force=force, title=title)
     _log(f"detected '{message}' (notification {'fired' if fired else 'suppressed by cooldown'})")
     return 0
 
@@ -298,11 +364,17 @@ def _do_status() -> int:
     help="Ignore the 1h notification cooldown — fire even if the same message recently fired.",
 )
 @click.option("--status", "show_status", is_flag=True, help="Print state, no notification.")
-def cli(force: bool, show_status: bool) -> None:
+@click.option(
+    "--update",
+    is_flag=True,
+    help="When behind origin, fast-forward, or rebase local commits onto it "
+    "(conflicts resolved headlessly by claude or codex). Never pushes.",
+)
+def cli(force: bool, show_status: bool, update: bool) -> None:
     """Check the local dotfiles-private repo against origin and notify on divergence."""
     if show_status:
         sys.exit(_do_status())
-    sys.exit(_do_check(force=force))
+    sys.exit(_do_check(force=force, update=update))
 
 
 def main() -> None:
