@@ -524,6 +524,7 @@ if [ -f "$HOME/.config/vite-plus/env" ] && (( $+functions[vp] )); then
 elif [ -f "$HOME/.config/vite-plus/env" ]; then
   . "$HOME/.config/vite-plus/env"
 fi
+[[ -f "$HOME/.config/omarchy/themes/afterburn/extras/afterburn-fail.zsh" ]] && source "$HOME/.config/omarchy/themes/afterburn/extras/afterburn-fail.zsh"  # afterburn
 
 # Compile what every shell sources, once the prompt is up. zsh ignores a .zwc that is
 # older than its source, so an edited file is read as is until the next shell compiles it.

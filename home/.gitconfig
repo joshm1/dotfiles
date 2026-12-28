@@ -175,6 +175,3 @@
 [safe]
 	directory = *
 	directory = /app
-[trace2]
-	eventTarget = af_unix:stream:/Users/josh/.git-ai/internal/daemon/trace2.sock
-	eventNesting = 0
