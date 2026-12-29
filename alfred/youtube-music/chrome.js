@@ -1,4 +1,4 @@
-// Drives the YouTube Music tab in Google Chrome for ytm.py; prints one JSON object.
+// Drives YouTube Music in Google Chrome, in its web app or a tab, for ytm.py; prints one JSON object.
 //
 //   osascript -l JavaScript chrome.js exec <javascript>
 //   osascript -l JavaScript chrome.js open <url> [new] [focus]
@@ -13,6 +13,9 @@ ObjC.import("ScriptingBridge");
 
 const CHROME = "com.google.Chrome";
 const HOST = "music.youtube.com";
+// Chrome derives a web app's id from its manifest, so it's the same on every machine.
+const WEB_APP = "com.google.Chrome.app.cinhimbnkkaeohfgghhklpknlkffjgod";
+const WEB_APP_TIMEOUT_SECONDS = 6;
 const REGULAR_APP = 0; // NSApplicationActivationPolicyRegular: headless instances aren't
 const AUTO_RETURN_ID = -1;
 const ANY_TRANSACTION = 0;
@@ -81,7 +84,47 @@ function bestTab(tabs) {
   return playing || tabs[0];
 }
 
+// Whether the tab is the installed web app's window, whose Dock icon is its own app.
+function inWebApp(tab) {
+  const result = runInTab(tab, 'matchMedia("(display-mode: browser)").matches');
+  return Boolean(result && result.value === false && webAppInstalled());
+}
+
+function webAppInstalled() {
+  return !$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(WEB_APP).isNil();
+}
+
+function shell(command) {
+  const app = Application.currentApplication();
+  app.includeStandardAdditions = true;
+  return app.doShellScript(command);
+}
+
+// Opens the web app, or brings its window forward when it's running.
+function showWebApp() {
+  shell(`/usr/bin/open -b ${WEB_APP}`);
+}
+
+function launchWebApp(url) {
+  showWebApp();
+  if (url === `https://${HOST}/`) return { status: "ok", value: "launched" };
+  const deadline = Date.now() + WEB_APP_TIMEOUT_SECONDS * 1000;
+  while (Date.now() < deadline) {
+    const found = musicTabs(instances())[0];
+    if (found) {
+      found.tab.setValueForKey($(url), "URL");
+      return { status: "ok", value: "launched" };
+    }
+    delay(0.2);
+  }
+  return { status: "error", error: "The YouTube Music app didn't open a window" };
+}
+
 function focus(found) {
+  if (inWebApp(found.tab)) {
+    showWebApp();
+    return;
+  }
   found.window.setValueForKey($.NSNumber.numberWithInteger(found.index), "activeTabIndex");
   found.window.setValueForKey($.NSNumber.numberWithInteger(1), "index");
   // An activate Apple Event: macOS refuses activation requests from background processes.
@@ -128,7 +171,9 @@ function openLocation(chrome, url) {
 
 function open(url, flags) {
   const chromes = instances();
-  const existing = flags.includes("new") ? undefined : bestTab(musicTabs(chromes));
+  const current = bestTab(musicTabs(chromes));
+  if (!current && webAppInstalled()) return launchWebApp(url);
+  const existing = flags.includes("new") ? undefined : current;
   let found = existing;
   if (existing) {
     existing.tab.setValueForKey($(url), "URL");
@@ -137,9 +182,7 @@ function open(url, flags) {
     found = musicTabs(chromes).find((candidate) => str(candidate.tab.performSelector("URL")) === url);
   } else {
     // No regular Chrome is running; -n keeps the URL away from a headless instance.
-    const app = Application.currentApplication();
-    app.includeStandardAdditions = true;
-    app.doShellScript(`/usr/bin/open -n -b ${CHROME} ${quoted(url)}`);
+    shell(`/usr/bin/open -n -b ${CHROME} ${quoted(url)}`);
     return { status: "ok", value: "launched" };
   }
   if (found && flags.includes("focus")) focus(found);

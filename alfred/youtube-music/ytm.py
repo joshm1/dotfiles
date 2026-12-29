@@ -1,4 +1,4 @@
-"""Alfred workflow for the YouTube Music tab in Google Chrome.
+"""Alfred workflow for YouTube Music in Google Chrome: its installed web app or a tab.
 
 Runs under macOS's /usr/bin/python3 (3.9) with only the standard library.
 
@@ -56,35 +56,81 @@ Json = dict[str, Any]
 Bridge = Callable[..., Json]
 
 # Chrome runs Apple Events scripts in an isolated world: it shares the page's DOM, so state
-# is read from the player bar and the <video> element, and buttons are clicked there.
+# is read from the player and the <video> element, and buttons are clicked there.
+#
+# YouTube Music serves one of two players: <ytmusic-player-bar>, or the newer
+# <ytmusic-miniplayer>. The newer one plays songs back to back on one <video> timeline, so
+# the position in the song comes from its progress bar.
 STATE_JS = """(() => {
-  const bar = document.querySelector("ytmusic-player-bar");
-  if (!bar) return null;
+  const mini = document.querySelector("ytmusic-miniplayer");
+  const bar = mini || document.querySelector("ytmusic-player-bar");
+  if (!bar && !document.querySelector("ytmusic-app-layout")) return null;
   const video = document.querySelector("video");
+  const find = (selector) => (bar ? bar.querySelector(selector) : null);
+  const attribute = (selector, name) => {
+    const el = find(selector);
+    return (el && el.getAttribute(name)) || "";
+  };
   const text = (selector) => {
-    const el = bar.querySelector(selector);
+    const el = find(selector);
     return el ? el.textContent.replace(/\\s+/g, " ").trim() : "";
   };
-  const like = bar.querySelector("ytmusic-like-button-renderer");
-  const slider = bar.querySelector("#volume-slider");
-  const image = bar.querySelector(".thumbnail img, img.image");
-  const seconds = (value) => (Number.isFinite(value) ? value : 0);
-  return {
-    ad: bar.hasAttribute("is-advertisement"),
+  const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  const shared = {
     playing: Boolean(video && !video.paused),
+    muted: Boolean(video && video.muted),
+  };
+  if (mini || !bar) {
+    const progress = find(".ytMusicMiniPlayerProgressBar");
+    const volume = find(".ytMusicMiniPlayerVolumeWrapper input");
+    const image = find("img.ytmusicTrackInfoThumbnail");
+    const pressed = (selector) => attribute(selector, "aria-pressed") === "true";
+    const repeat = ".ytmusicPlayerControlsRepeatButton button";
+    // Only the button's label tells repeating one song from repeating the queue.
+    const repeating = /\\bone\\b/i.test(attribute(repeat, "title")) ? "ONE" : "ALL";
+    return {
+      ...shared,
+      ad: Boolean(document.querySelector("#movie_player.ad-showing")),
+      title: text(".ytmusicTrackInfoTitle"),
+      byline: attribute(".ytmusicTrackInfoBylineItem", "title") || text(".ytmusicTrackInfoByline"),
+      position: progress ? number(progress.value) : 0,
+      duration: progress ? number(progress.max) : 0,
+      like: pressed("like-button-view-model button") ? "LIKE"
+        : pressed("dislike-button-view-model button") ? "DISLIKE" : "INDIFFERENT",
+      repeat: pressed(repeat) ? repeating : "NONE",
+      volume: volume ? Math.round(number(volume.value)) : 0,
+      art: image ? image.src : "",
+    };
+  }
+  const image = find(".thumbnail img, img.image");
+  return {
+    ...shared,
+    ad: bar.hasAttribute("is-advertisement"),
     title: text(".title"),
     byline: text(".byline"),
-    position: video ? seconds(video.currentTime) : 0,
-    duration: video ? seconds(video.duration) : 0,
-    like: like ? like.getAttribute("like-status") || "" : "",
+    position: video ? number(video.currentTime) : 0,
+    duration: video ? number(video.duration) : 0,
+    like: attribute("ytmusic-like-button-renderer", "like-status"),
     repeat: bar.getAttribute("repeat-mode") || "NONE",
-    volume: slider ? Math.round(Number(slider.getAttribute("value")) || 0) : 0,
-    muted: Boolean(video && video.muted),
+    volume: Math.round(number(attribute("#volume-slider", "value"))),
     art: image ? image.src : "",
   };
 })()"""
 
 RESTART_AFTER_SECONDS = 3
+
+
+def button(bar: str, mini: str) -> str:
+    """A selector for one button in whichever player the page has."""
+    return f"ytmusic-player-bar {bar}, ytmusic-miniplayer {mini}"
+
+
+PREVIOUS_BUTTON = button(".previous-button", ".ytmusicPlayerControlsPreviousButton button")
+NEXT_BUTTON = button(".next-button", ".ytmusicPlayerControlsNextButton button")
+LIKE_BUTTONS = button(
+    "ytmusic-like-button-renderer button",
+    ":is(like-button-view-model, dislike-button-view-model) button",
+)
 
 
 def click_js(selector: str, nth: int = 0) -> str:
@@ -94,8 +140,8 @@ def click_js(selector: str, nth: int = 0) -> str:
     )
 
 
-def queue_step_js(step: int, button: str) -> str:
-    """Plays the queue item ``step`` places from the current one, else clicks ``button``.
+def queue_step_js(step: int, fallback: str) -> str:
+    """Plays the queue item ``step`` places from the current one, else clicks ``fallback``.
 
     In a tab the user hasn't clicked in, the Next button only cues the next song; playing
     its queue item starts it.
@@ -106,7 +152,7 @@ def queue_step_js(step: int, button: str) -> str:
   const target = current < 0 ? null : items[current + ({step})];
   const play = target && target.querySelector("ytmusic-play-button-renderer");
   if (play) {{ play.click(); return true; }}
-  const fallback = document.querySelector({json.dumps(f"ytmusic-player-bar {button}")});
+  const fallback = document.querySelector({json.dumps(fallback)});
   if (!fallback) return false;
   fallback.click();
   return true;
@@ -115,25 +161,28 @@ def queue_step_js(step: int, button: str) -> str:
 
 def previous_js() -> str:
     # Like the Previous button: past the first seconds of a song, start it over.
-    restart = click_js("ytmusic-player-bar .previous-button")
     return (
         '(() => { const video = document.querySelector("video");'
-        f" return video && video.currentTime > {RESTART_AFTER_SECONDS}"
-        f" ? {restart} : {queue_step_js(-1, '.previous-button')}; }})()"
+        ' const progress = document.querySelector(".ytMusicMiniPlayerProgressBar");'
+        " const position = progress ? Number(progress.value) : video ? video.currentTime : 0;"
+        f" return position > {RESTART_AFTER_SECONDS}"
+        f" ? {click_js(PREVIOUS_BUTTON)} : {queue_step_js(-1, PREVIOUS_BUTTON)}; }})()"
     )
 
 
-# What each control runs in the tab. The like renderer's two buttons are labeled in the
-# page's language, so they're told apart by position.
+# What each control runs in the tab. The like and dislike buttons are labeled in the page's
+# language, so they're told apart by position.
 CONTROLS = {
-    "playpause": click_js("ytmusic-player-bar #play-pause-button"),
-    "next": queue_step_js(1, ".next-button"),
+    "playpause": click_js(
+        button("#play-pause-button", ".ytmusicPlayerControlsPlayPauseButton button")
+    ),
+    "next": queue_step_js(1, NEXT_BUTTON),
     "previous": previous_js(),
-    "like": click_js("ytmusic-player-bar ytmusic-like-button-renderer button", 0),
-    "dislike": click_js("ytmusic-player-bar ytmusic-like-button-renderer button", 1),
-    "repeat": click_js("ytmusic-player-bar .repeat"),
-    "shuffle": click_js("ytmusic-player-bar .shuffle"),
-    "mute": click_js("ytmusic-player-bar .volume"),
+    "like": click_js(LIKE_BUTTONS, 0),
+    "dislike": click_js(LIKE_BUTTONS, 1),
+    "repeat": click_js(button(".repeat", ".ytmusicPlayerControlsRepeatButton button")),
+    "shuffle": click_js(button(".shuffle", ".ytmusicPlayerControlsShuffleButton button")),
+    "mute": click_js(button(".volume", ".ytMusicMiniPlayerMuteButton button")),
 }
 
 
@@ -188,7 +237,7 @@ def navigate_js(endpoint: Json) -> str:
 def volume_js(percent: int) -> str:
     # The slider maps its value onto the player's volume curve; setting the player's
     # volume directly would leave the slider showing the old level.
-    return page_world_js(
+    player_bar = page_world_js(
         '(() => { const bar = document.querySelector("ytmusic-player-bar");'
         ' const slider = bar && bar.querySelector("#volume-slider");'
         ' const player = document.getElementById("movie_player");'
@@ -197,6 +246,25 @@ def volume_js(percent: int) -> str:
         f' slider.value = {percent}; slider.dispatchEvent(new CustomEvent("change"));'
         " return true; })()"
     )
+    return f"""(() => {{
+  const mini = document.querySelector("ytmusic-miniplayer");
+  if (!mini) return {player_bar};
+  const slider = mini.querySelector(".ytMusicMiniPlayerVolumeWrapper input");
+  const video = document.querySelector("video");
+  if (!slider) return false;
+  const set = () => {{
+    slider.value = {percent};
+    slider.dispatchEvent(new Event("input", {{ bubbles: true }}));
+    slider.dispatchEvent(new Event("change", {{ bubbles: true }}));
+  }};
+  set();
+  if (video && video.muted) {{
+    mini.querySelector(".ytMusicMiniPlayerMuteButton button").click();
+    // Unmuting moves the slider to a different level a moment later.
+    setTimeout(set, 150);
+  }}
+  return true;
+}})()"""
 
 
 def bridge(*args: str) -> Json:
@@ -461,7 +529,7 @@ def song_rows(songs: list[Json], query: str, art: dict[str, str]) -> list[Json]:
 def tab_rows(page: Json, query: str, art: dict[str, str]) -> list[Json]:
     status = page.get("status")
     if status == "no-tab":
-        return [item("Open YouTube Music", "There's no YouTube Music tab in Chrome", "open")]
+        return [item("Open YouTube Music", "It isn't open in Chrome", "open")]
     if status == "js-off":
         return [
             item(

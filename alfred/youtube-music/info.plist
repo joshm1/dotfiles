@@ -154,7 +154,7 @@
 	<key>readme</key>
 	<string>Built from the dotfiles repo (alfred/youtube-music) by build-alfred-workflow and installed by setup-launcher. Edit it there, not in Alfred.
 
-ym shows what's playing in Chrome's YouTube Music tab and the player controls: play/pause, next, previous, like, dislike, repeat, shuffle, volume and mute. Type to narrow the controls (ym next, ym like, ym vol 40) or to search for songs: Enter plays one in the tab without reloading it, ⌘Enter shows every result in YouTube Music, ⌘C copies the song's link.
+ym shows what's playing in YouTube Music, in Chrome's web app or a tab, and the player controls: play/pause, next, previous, like, dislike, repeat, shuffle, volume and mute. Type to narrow the controls (ym next, ym like, ym vol 40) or to search for songs: Enter plays one in the tab without reloading it, ⌘Enter shows every result in YouTube Music, ⌘C copies the song's link.
 
 Needs Chrome's View › Developer › Allow JavaScript from Apple Events, and Alfred allowed to control Google Chrome under System Settings › Privacy &amp; Security › Automation.</string>
 	<key>uidata</key>

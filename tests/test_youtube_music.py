@@ -264,9 +264,7 @@ def test_an_ad_shows_instead_of_the_song() -> None:
 def test_buttons_are_clicked_in_the_tab() -> None:
     chrome = _chrome({"status": "ok", "value": True})
     assert ytm.perform("dislike", chrome) == ""
-    assert chrome.calls == [
-        ("exec", ytm.click_js("ytmusic-player-bar ytmusic-like-button-renderer button", 1))
-    ]
+    assert chrome.calls == [("exec", ytm.click_js(ytm.LIKE_BUTTONS, 1))]
 
 
 def test_a_missing_button_is_reported() -> None:
@@ -344,6 +342,39 @@ def test_page_scripts_parse() -> None:
         check=False,
     )
     assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.skipif(not Path("/usr/bin/osascript").exists(), reason="needs macOS")
+def test_the_new_player_is_read_from_its_own_controls() -> None:
+    page = """
+    const el = (attributes, fields = {}) =>
+      ({ getAttribute: (name) => attributes[name] ?? null, textContent: "", ...fields });
+    const controls = {
+      ".ytMusicMiniPlayerProgressBar": el({}, { value: "53", max: "176" }),
+      ".ytMusicMiniPlayerVolumeWrapper input": el({}, { value: "80" }),
+      ".ytmusicTrackInfoTitle": el({}, { textContent: " One More\\n Time " }),
+      ".ytmusicTrackInfoBylineItem": el({ title: "Daft Punk • Discovery • 2001" }),
+      ".ytmusicPlayerControlsRepeatButton button":
+        el({ title: "Repeat one", "aria-pressed": "true" }),
+      "like-button-view-model button": el({ "aria-pressed": "true" }),
+    };
+    const elements = {
+      "ytmusic-miniplayer": { querySelector: (selector) => controls[selector] || null },
+      video: { paused: false, muted: false, currentTime: 1260, duration: 1332 },
+    };
+    const document = { querySelector: (selector) => elements[selector] || null };
+    """
+    done = subprocess.run(
+        ["/usr/bin/osascript", "-l", "JavaScript", "-e", f"{page} JSON.stringify({ytm.STATE_JS})"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout) == _player(position=53, duration=176, volume=80) | {
+        "like": "LIKE",
+        "repeat": "ONE",
+    }
 
 
 def test_build_packages_an_installable_workflow(tmp_path: Path) -> None:
